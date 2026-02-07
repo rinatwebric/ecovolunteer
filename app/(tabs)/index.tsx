@@ -151,7 +151,7 @@ export default function EventsScreen() {
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <EventCard event={item} />}
           contentContainerStyle={styles.listContent}
-          contentInsetAdjustmentBehavior="automatic"
+          scrollEnabled={!!(events && events.length > 0)}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
