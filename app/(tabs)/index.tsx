@@ -18,9 +18,10 @@ import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
 
 const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "today", label: "Today" },
-  { key: "soon", label: "This Week" },
+  { key: "all", label: "Все" },
+  { key: "today", label: "Сегодня" },
+  { key: "soon", label: "На этой неделе" },
+  { key: "past", label: "Прошедшие" },
 ];
 
 const CATEGORY_ICONS: Record<string, string> = {
@@ -33,8 +34,19 @@ const CATEGORY_ICONS: Record<string, string> = {
   default: "earth-outline",
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  cleanup: "Уборка",
+  planting: "Посадка",
+  recycling: "Переработка",
+  education: "Образование",
+  wildlife: "Дикая природа",
+  water: "Вода",
+  default: "Другое",
+};
+
 function EventCard({ event }: { event: any }) {
   const date = new Date(event.startAt);
+  const isPast = new Date(event.endAt).getTime() < Date.now();
   const formattedDate = date.toLocaleDateString("ru-RU", {
     day: "numeric",
     month: "short",
@@ -44,10 +56,15 @@ function EventCard({ event }: { event: any }) {
     minute: "2-digit",
   });
   const iconName = CATEGORY_ICONS[event.category] || CATEGORY_ICONS.default;
+  const categoryLabel = CATEGORY_LABELS[event.category] || CATEGORY_LABELS.default;
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        isPast && styles.cardPast,
+        pressed && styles.cardPressed,
+      ]}
       onPress={() => router.push(`/event/${event.id}`)}
     >
       <View style={styles.cardIconContainer}>
@@ -72,8 +89,13 @@ function EventCard({ event }: { event: any }) {
           </View>
         )}
         <View style={styles.cardBadge}>
-          <Text style={styles.cardBadgeText}>{event.category}</Text>
+          <Text style={styles.cardBadgeText}>{categoryLabel}</Text>
         </View>
+        {isPast && (
+          <View style={styles.cardPastBadge}>
+            <Text style={styles.cardPastText}>Прошедшее</Text>
+          </View>
+        )}
       </View>
       <Ionicons name="chevron-forward" size={20} color={Colors.light.tabIconDefault} />
     </Pressable>
@@ -94,20 +116,26 @@ export default function EventsScreen() {
       }),
   });
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Eco Actions</Text>
-        <Text style={styles.headerSubtitle}>Find events near you</Text>
+        <View style={styles.logoContainer}>
+          <View style={styles.logoCircle}>
+            <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+          </View>
+          <Text style={styles.logoText}>Эковолонтер</Text>
+        </View>
+        <Text style={styles.headerTitle}>Эко-события</Text>
+        <Text style={styles.headerSubtitle}>Найдите события рядом</Text>
       </View>
 
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={18} color={Colors.light.textSecondary} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search events..."
+          placeholder="Поиск событий..."
           placeholderTextColor={Colors.light.textSecondary}
           value={search}
           onChangeText={setSearch}
@@ -162,9 +190,9 @@ export default function EventsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Ionicons name="leaf-outline" size={48} color={Colors.light.tabIconDefault} />
-              <Text style={styles.emptyTitle}>No events found</Text>
+              <Text style={styles.emptyTitle}>События не найдены</Text>
               <Text style={styles.emptySubtitle}>
-                Try a different search or filter
+                Попробуйте другой поиск или фильтр
               </Text>
             </View>
           }
@@ -181,19 +209,40 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 12,
     paddingBottom: 4,
+    alignItems: "center",
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  logoCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.light.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoText: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: Colors.light.tint,
+    marginTop: 6,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 24,
     fontFamily: "Inter_700Bold",
     color: Colors.light.text,
+    textAlign: "center",
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
     color: Colors.light.textSecondary,
     marginTop: 2,
+    textAlign: "center",
   },
   searchContainer: {
     flexDirection: "row",
@@ -299,7 +348,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_500Medium",
     color: Colors.light.tint,
-    textTransform: "capitalize",
+  },
+  cardPast: {
+    opacity: 0.75,
+  },
+  cardPastBadge: {
+    alignSelf: "flex-start",
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: Colors.light.surfaceSecondary,
+  },
+  cardPastText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.textSecondary,
   },
   center: {
     flex: 1,

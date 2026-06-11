@@ -1,0 +1,167 @@
+﻿# EcoVolunteer — Eco Volunteer Platform
+
+Cross-platform mobile & web app for organizing environmental volunteer events, tracking participation, and motivating volunteers with points and leaderboards.
+
+**Stack:** Expo · React Native · TypeScript · Supabase · React Query · Leaflet
+
+> Pet project / portfolio piece. Full product flow: auth, events, map, photo reports with geolocation, admin moderation, and gamification. Supabase is used as BaaS for auth, Postgres, storage, and Row Level Security.
+
+## Quick start
+
+```bash
+npm install
+cp .env.example .env
+```
+
+Apply SQL in Supabase SQL Editor: `supabase/schema.sql`.
+
+```bash
+npm start
+npm run lint
+```
+
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover: [docs/TECHNICAL.md](docs/TECHNICAL.md)
+
+---
+
+## EcoVolunteer — RU
+
+Мобильное и web-приложение для эковолонтёров: поиск событий, участие, отчёты с фото и геометкой, модерация админом, баллы и лидерборд.
+
+## Portfolio snapshot
+
+| Area | Implementation |
+|------|----------------|
+| Frontend | Expo 54, React Native, TypeScript, Expo Router |
+| State | React Query (server cache) + React Context (auth) |
+| Backend | Supabase Auth, Postgres, Storage, RLS |
+| Maps | Leaflet (web) + WebView/OSM (mobile) |
+| Build | EAS Build (Android APK) |
+
+## Что реализовано
+
+- Регистрация и вход через Supabase Auth.
+- Профиль: имя, город, аватар, очки (total / week / month).
+- Роли: пользователь и админ (`profiles.is_admin`).
+- Каталог событий: поиск, фильтры (`all`, `today`, `soon`, `past`).
+- Детали события: дата, место, участники, задания, join/leave.
+- Карта событий с геолокацией пользователя.
+- Отчёты: фото (до 3), комментарий, координаты; антиспам — один отчёт на задание.
+- Модерация отчётов: approve / reject с начислением баллов.
+- Лидерборд за неделю, месяц и всё время.
+- Админ-панель: CRUD событий и заданий, выбор точки на карте, очередь отчётов.
+- MVP достижений в профиле.
+- RLS-политики Supabase для защиты данных.
+
+## Архитектура проекта
+
+- `app/` — экраны (Expo Router): tabs, auth, event, report, admin.
+- `lib/` — Supabase client, API-слой, auth context, React Query config.
+- `components/` — ErrorBoundary, keyboard-aware scroll, fallbacks.
+- `constants/` — цветовая тема.
+- `supabase/` — SQL-схема, RLS, storage buckets.
+- `server/` — legacy Express backend (reference, не используется в основном флоу).
+
+## Основные сущности БД
+
+- `profiles` — пользователи, очки, роль админа
+- `events` — эко-события с координатами
+- `tasks` — задания внутри события
+- `event_participants` — участие в событиях
+- `reports` — отчёты с фото и статусом модерации
+
+Storage buckets: `avatars`, `reports`
+
+## Технологии
+
+- Expo / React Native / Expo Router
+- TypeScript
+- Supabase (Auth, Postgres, Storage)
+- TanStack React Query
+- Expo Location, Image Picker, File System
+- Leaflet + react-leaflet (web)
+- EAS Build
+
+## Требования
+
+- Node.js 18+
+- npm
+- Supabase проект (URL + anon key)
+
+## Настройка
+
+1. Установите зависимости:
+
+```bash
+npm install
+```
+
+2. Создайте `.env` на основе `.env.example`:
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
+
+3. В Supabase SQL Editor выполните `supabase/schema.sql`.
+
+4. Включите Email signup в Supabase Auth.
+
+5. Перезапустите Expo после изменения `.env`.
+
+## Запуск
+
+```bash
+npm start
+```
+
+В терминале Expo:
+- `w` — web
+- `a` — Android
+- `i` — iOS (macOS)
+
+### Web напрямую
+
+```bash
+npx expo start --web
+```
+
+### Сборка APK (EAS)
+
+```bash
+eas build -p android --profile preview
+```
+
+### Линт
+
+```bash
+npm run lint
+```
+
+## Назначение админа
+
+```sql
+update public.profiles
+set is_admin = true
+where id = 'your-user-uuid';
+```
+
+## Полезные примечания
+
+- Запускайте команды из корня репозитория (где `package.json`).
+- `Bucket not found` — создайте buckets `avatars` и `reports` в Supabase Storage.
+- `row-level security policy` — проверьте RLS в `supabase/schema.sql`.
+- Рекомендуемый уникальный индекс против дублей отчётов:
+
+```sql
+create unique index if not exists reports_user_task_unique
+on public.reports (user_id, task_id);
+```
+
+## Скриншоты
+
+> Добавьте скриншоты в `docs/screenshots/` и вставьте ссылки сюда перед защитой курсовой или публикацией в портфолио.
+
+## License
+
+MIT — см. [LICENSE](LICENSE).

@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from "react";
-import { getApiUrl } from "./query-client";
-import { fetch } from "expo/fetch";
+﻿import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from "react";
+import { supabase } from "./supabase";
 
 interface AuthUser {
   id: string;
@@ -17,8 +16,8 @@ interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, name: string, city?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, fullName: string, city?: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -29,25 +28,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const baseUrl = (() => {
-    try {
-      return getApiUrl();
-    } catch {
-      return "";
-    }
-  })();
-
   const refreshUser = async () => {
     try {
-      const res = await fetch(`${baseUrl}api/auth/me`, {
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data);
-      } else {
+      const session = await supabase.auth.getSession();
+      const authUser = session.data.session?.user;
+      if (!authUser) {
         setUser(null);
+        return;
       }
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id,username,name,city,avatar_url,points_total,points_week,points_month,is_admin")
+        .eq("id", authUser.id)
+        .single();
+      if (error || !data) {
+        setUser(null);
+        return;
+      }
+
+      setUser({
+        id: data.id,
+        username: data.username,
+        name: data.name,
+        city: data.city,
+        avatarUrl: data.avatar_url,
+        pointsTotal: data.points_total ?? 0,
+        pointsWeek: data.points_week ?? 0,
+        pointsMonth: data.points_month ?? 0,
+        isAdmin: data.is_admin ?? false,
+      });
     } catch {
       setUser(null);
     }
@@ -55,43 +65,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refreshUser().finally(() => setIsLoading(false));
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      refreshUser();
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
-  const login = async (username: string, password: string) => {
-    const res = await fetch(`${baseUrl}api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ username, password }),
+  const login = async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
     });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.message || "Login failed");
+    if (error) {
+      throw new Error(error.message || "Не удалось войти");
     }
-    const data = await res.json();
-    setUser(data);
+    await refreshUser();
   };
 
-  const register = async (username: string, password: string, name: string, city?: string) => {
-    const res = await fetch(`${baseUrl}api/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ username, password, name, city }),
+  const register = async (email: string, password: string, fullName: string, city?: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
     });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.message || "Registration failed");
+    if (error) {
+      throw new Error(error.message || "Не удалось зарегистрироваться");
     }
-    const data = await res.json();
-    setUser(data);
+    const userId = data.user?.id;
+    if (!userId) {
+      throw new Error("Не удалось создать пользователя");
+    }
+    const { error: profileError } = await supabase.from("profiles").insert({
+      id: userId,
+      username: email,
+      name: fullName,
+      city: city || null,
+    });
+    if (profileError) {
+      throw new Error(profileError.message || "Не удалось создать профиль");
+    }
+    await refreshUser();
   };
 
   const logout = async () => {
-    await fetch(`${baseUrl}api/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
+    await supabase.auth.signOut();
     setUser(null);
   };
 
@@ -105,6 +123,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) throw new Error("useAuth должен использоваться внутри AuthProvider");
   return ctx;
 }

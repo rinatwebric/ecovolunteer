@@ -13,15 +13,13 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { Image } from "expo-image";
-import { File } from "expo-file-system";
-import { fetch as expoFetch } from "expo/fetch";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/lib/auth-context";
-import { getApiUrl } from "@/lib/query-client";
+import { api } from "@/lib/api";
 
 export default function ReportScreen() {
   const { eventId, taskId } = useLocalSearchParams<{
@@ -40,6 +38,14 @@ export default function ReportScreen() {
   } | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const { data: existingReport, isLoading: reportLoading } = useQuery({
+    queryKey: ["my-report-task", taskId],
+    queryFn: () => api.getMyReportForTask(taskId!),
+    enabled: !!taskId && !!user,
+  });
+
+  const alreadyReported = !!existingReport;
 
   useEffect(() => {
     fetchLocation();
@@ -92,54 +98,37 @@ export default function ReportScreen() {
   };
 
   const handleSubmit = async () => {
+    if (alreadyReported) {
+      Alert.alert("Отчет уже отправлен", "Повторная отправка недоступна");
+      return;
+    }
     if (photos.length === 0) {
-      Alert.alert("Required", "Please add at least one photo");
+      Alert.alert("Нужно", "Добавьте хотя бы одно фото");
       return;
     }
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append("eventId", eventId!);
-      formData.append("taskId", taskId!);
-      formData.append("comment", comment);
-      if (location) {
-        formData.append("geoLat", location.lat.toString());
-        formData.append("geoLng", location.lng.toString());
-      }
-
-      for (const uri of photos) {
-        if (Platform.OS === "web") {
-          const response = await fetch(uri);
-          const blob = await response.blob();
-          formData.append("photos", blob, `photo-${Date.now()}.jpg`);
-        } else {
-          const file = new File(uri);
-          formData.append("photos", file as any);
-        }
-      }
-
-      const baseUrl = getApiUrl();
-      const res = await expoFetch(`${baseUrl}api/reports`, {
-        method: "POST",
-        credentials: "include",
-        body: formData,
+      const photoUrls = await api.uploadReportPhotos(photos);
+      await api.submitReport({
+        eventId: eventId!,
+        taskId: taskId!,
+        comment,
+        geoLat: location?.lat,
+        geoLng: location?.lng,
+        photoUrls,
       });
 
-      if (!res.ok) {
-        throw new Error("Failed to submit report");
-      }
-
       qc.invalidateQueries({ queryKey: ["my-reports"] });
-      Alert.alert("Success", "Report submitted for review", [
-        { text: "OK", onPress: () => router.back() },
+      Alert.alert("Готово", "Отчёт отправлен на проверку", [
+        { text: "ОК", onPress: () => router.back() },
       ]);
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to submit report");
+      Alert.alert("Ошибка", err.message || "Не удалось отправить отчёт");
     }
     setSubmitting(false);
   };
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
 
   return (
@@ -148,7 +137,7 @@ export default function ReportScreen() {
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Submit Report</Text>
+        <Text style={styles.topBarTitle}>Отправка отчёта</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -159,8 +148,16 @@ export default function ReportScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        {alreadyReported && (
+          <View style={styles.reportedBanner}>
+            <Ionicons name="checkmark-circle" size={18} color={Colors.light.success} />
+            <Text style={styles.reportedText}>
+              Отчет по этому заданию уже отправлен.
+            </Text>
+          </View>
+        )}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Photos (1-3)</Text>
+          <Text style={styles.sectionTitle}>Фото (1–3)</Text>
           <View style={styles.photosRow}>
             {photos.map((uri, i) => (
               <View key={i} style={styles.photoContainer}>
@@ -177,12 +174,12 @@ export default function ReportScreen() {
               <View style={styles.photoActions}>
                 <Pressable style={styles.addPhotoButton} onPress={pickPhoto}>
                   <Ionicons name="images-outline" size={24} color={Colors.light.tint} />
-                  <Text style={styles.addPhotoText}>Gallery</Text>
+                  <Text style={styles.addPhotoText}>Галерея</Text>
                 </Pressable>
                 {Platform.OS !== "web" && (
                   <Pressable style={styles.addPhotoButton} onPress={takePhoto}>
                     <Ionicons name="camera-outline" size={24} color={Colors.light.tint} />
-                    <Text style={styles.addPhotoText}>Camera</Text>
+                    <Text style={styles.addPhotoText}>Камера</Text>
                   </Pressable>
                 )}
               </View>
@@ -191,12 +188,12 @@ export default function ReportScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Comment</Text>
+          <Text style={styles.sectionTitle}>Комментарий</Text>
           <TextInput
             style={styles.commentInput}
             value={comment}
             onChangeText={setComment}
-            placeholder="Describe what you did..."
+            placeholder="Опишите, что вы сделали..."
             placeholderTextColor={Colors.light.textSecondary}
             multiline
             numberOfLines={4}
@@ -205,7 +202,7 @@ export default function ReportScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Location</Text>
+          <Text style={styles.sectionTitle}>Местоположение</Text>
           <View style={styles.locationCard}>
             <Ionicons
               name="location"
@@ -214,10 +211,10 @@ export default function ReportScreen() {
             />
             <Text style={styles.locationText}>
               {locationLoading
-                ? "Getting location..."
+                ? "Определяем местоположение..."
                 : location
                 ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
-                : "Location not available"}
+                : "Местоположение недоступно"}
             </Text>
             {!location && !locationLoading && (
               <Pressable onPress={fetchLocation}>
@@ -230,16 +227,19 @@ export default function ReportScreen() {
 
       <View style={[styles.bottomBar, { paddingBottom: bottomInset + 8 }]}>
         <Pressable
-          style={[styles.submitButton, submitting && styles.submitDisabled]}
+          style={[
+            styles.submitButton,
+            (submitting || alreadyReported || reportLoading) && styles.submitDisabled,
+          ]}
           onPress={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || alreadyReported || reportLoading}
         >
           {submitting ? (
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <>
               <Ionicons name="send" size={18} color="#fff" />
-              <Text style={styles.submitText}>Submit Report</Text>
+              <Text style={styles.submitText}>Отправить отчёт</Text>
             </>
           )}
         </Pressable>
@@ -381,5 +381,22 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
+  },
+  reportedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.light.successLight,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.success,
+    padding: 12,
+    marginBottom: 16,
+  },
+  reportedText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.success,
   },
 });

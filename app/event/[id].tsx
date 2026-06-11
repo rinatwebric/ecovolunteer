@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useState, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,6 +13,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -27,35 +28,67 @@ const CATEGORY_ICONS: Record<string, string> = {
   default: "earth-outline",
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  cleanup: "Уборка",
+  planting: "Посадка",
+  recycling: "Переработка",
+  education: "Образование",
+  wildlife: "Дикая природа",
+  water: "Вода",
+  default: "Другое",
+};
+
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const qc = useQueryClient();
 
-  const { data: event, isLoading } = useQuery({
+  const [creatingDefaultTask, setCreatingDefaultTask] = useState(false);
+
+  const { data: event, isLoading, refetch: refetchEvent } = useQuery({
     queryKey: ["event", id],
     queryFn: () => api.getEvent(id!),
     enabled: !!id,
   });
 
-  const { data: tasks } = useQuery({
+  const { data: tasks, refetch: refetchTasks } = useQuery({
     queryKey: ["event-tasks", id],
     queryFn: () => api.getEventTasks(id!),
     enabled: !!id,
   });
 
-  const { data: participants } = useQuery({
+  const { data: participants, refetch: refetchParticipants } = useQuery({
     queryKey: ["participants", id],
     queryFn: () => api.getParticipants(id!),
     enabled: !!id,
   });
 
-  const { data: myParticipation } = useQuery({
+  const { data: myParticipation, refetch: refetchParticipation } = useQuery({
     queryKey: ["my-participation", id],
     queryFn: () => api.getMyParticipation(id!),
     enabled: !!id && !!user,
   });
+
+  const { data: myReports, refetch: refetchReports } = useQuery({
+    queryKey: ["my-reports-event", id],
+    queryFn: () => api.getMyReportsForEvent(id!),
+    enabled: !!id && !!user,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      refetchEvent();
+      refetchTasks();
+      refetchParticipants();
+      if (user) {
+        refetchParticipation();
+        refetchReports();
+      }
+    }, [id, user, refetchEvent, refetchTasks, refetchParticipants, refetchParticipation, refetchReports])
+  );
+
 
   const joinMutation = useMutation({
     mutationFn: () => api.joinEvent(id!),
@@ -69,14 +102,39 @@ export default function EventDetailScreen() {
     mutationFn: () => api.leaveEvent(id!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["my-participation", id] });
+
       qc.invalidateQueries({ queryKey: ["participants", id] });
     },
   });
+  const handleCreateDefaultTask = async () => {
+    if (!user?.isAdmin) return;
+    setCreatingDefaultTask(true);
+    try {
+      await api.adminCreateTask({
+        eventId: id!,
+        title: "Отчет об участии",
+        description: "Сделайте фото и коротко опишите, что было сделано.",
+        points: 10,
+      });
+      qc.invalidateQueries({ queryKey: ["event-tasks", id] });
+    } catch (err: any) {
+      Alert.alert("Ошибка", err?.message || "Не удалось создать задание");
+    }
+    setCreatingDefaultTask(false);
+  };
+
 
   const isJoined =
     myParticipation && myParticipation.status === "joined";
+  const reportsByTaskId = useMemo(() => {
+    const map = new Map<string, any>();
+    (myReports || []).forEach((report: any) => {
+      map.set(report.taskId, report);
+    });
+    return map;
+  }, [myReports]);
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
 
   if (isLoading) {
@@ -90,15 +148,18 @@ export default function EventDetailScreen() {
   if (!event) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Text style={styles.errorText}>Event not found</Text>
+        <Text style={styles.errorText}>Событие не найдено</Text>
       </View>
     );
   }
 
   const iconName =
     CATEGORY_ICONS[event.category] || CATEGORY_ICONS.default;
+  const categoryLabel =
+    CATEGORY_LABELS[event.category] || CATEGORY_LABELS.default;
   const startDate = new Date(event.startAt);
   const endDate = new Date(event.endAt);
+  const isPast = endDate.getTime() < Date.now();
 
   return (
     <View style={styles.container}>
@@ -107,7 +168,7 @@ export default function EventDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
         </Pressable>
         <Text style={styles.topBarTitle} numberOfLines={1}>
-          Event Details
+          Детали события
         </Text>
         <View style={{ width: 40 }} />
       </View>
@@ -120,7 +181,7 @@ export default function EventDetailScreen() {
             <Ionicons name={iconName as any} size={40} color={Colors.light.tint} />
           </View>
           <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>{event.category}</Text>
+            <Text style={styles.categoryText}>{categoryLabel}</Text>
           </View>
         </View>
 
@@ -133,7 +194,7 @@ export default function EventDetailScreen() {
               <Ionicons name="calendar-outline" size={18} color={Colors.light.tint} />
             </View>
             <View>
-              <Text style={styles.infoLabel}>Date</Text>
+              <Text style={styles.infoLabel}>Дата</Text>
               <Text style={styles.infoValue}>
                 {startDate.toLocaleDateString("ru-RU", {
                   day: "numeric",
@@ -149,7 +210,7 @@ export default function EventDetailScreen() {
               <Ionicons name="time-outline" size={18} color={Colors.light.tint} />
             </View>
             <View>
-              <Text style={styles.infoLabel}>Time</Text>
+              <Text style={styles.infoLabel}>Время</Text>
               <Text style={styles.infoValue}>
                 {startDate.toLocaleTimeString("ru-RU", {
                   hour: "2-digit",
@@ -167,13 +228,13 @@ export default function EventDetailScreen() {
           {event.address && (
             <View style={styles.infoItem}>
               <View style={styles.infoIcon}>
-                <Ionicons name="location-outline" size={18} color={Colors.light.tint} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Location</Text>
-                <Text style={styles.infoValue}>{event.address}</Text>
-              </View>
+              <Ionicons name="location-outline" size={18} color={Colors.light.tint} />
             </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.infoLabel}>Место</Text>
+              <Text style={styles.infoValue}>{event.address}</Text>
+            </View>
+          </View>
           )}
 
           <View style={styles.infoItem}>
@@ -181,63 +242,111 @@ export default function EventDetailScreen() {
               <Ionicons name="people-outline" size={18} color={Colors.light.tint} />
             </View>
             <View>
-              <Text style={styles.infoLabel}>Participants</Text>
+              <Text style={styles.infoLabel}>Участники</Text>
               <Text style={styles.infoValue}>
-                {participants ? participants.length : 0} joined
+                {participants ? participants.length : 0} участников
               </Text>
             </View>
           </View>
         </View>
 
-        {tasks && tasks.length > 0 && (
+        {tasks && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tasks</Text>
-            {tasks.map((task: any) => (
-              <View key={task.id} style={styles.taskCard}>
-                <View style={styles.taskHeader}>
-                  <View style={styles.taskIconContainer}>
-                    <Ionicons name="checkbox-outline" size={18} color={Colors.light.tint} />
-                  </View>
-                  <View style={styles.taskContent}>
-                    <Text style={styles.taskTitle}>{task.title}</Text>
-                    <Text style={styles.taskDescription} numberOfLines={2}>
-                      {task.description}
+            <Text style={styles.sectionTitle}>Задания</Text>
+            {tasks.length === 0 ? (
+              <View style={styles.emptyTasks}>
+                <Ionicons name="list-outline" size={36} color={Colors.light.tabIconDefault} />
+                <Text style={styles.emptyTasksTitle}>Заданий пока нет</Text>
+                <Text style={styles.emptyTasksSubtitle}>
+                  Организатор еще не добавил задания для этого события.
+                </Text>
+                {user?.isAdmin && (
+                  <Pressable
+                    style={[styles.createTaskButton, creatingDefaultTask && styles.createTaskButtonDisabled]}
+                    onPress={handleCreateDefaultTask}
+                    disabled={creatingDefaultTask}
+                  >
+                    {creatingDefaultTask ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <>
+                        <Ionicons name="add" size={18} color="#fff" />
+                        <Text style={styles.createTaskButtonText}>Создать задание</Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
+              </View>
+            ) : (
+              <>
+                {!isJoined && (
+                  <View style={styles.joinHint}>
+                    <Ionicons name="information-circle-outline" size={16} color={Colors.light.textSecondary} />
+                    <Text style={styles.joinHintText}>
+                      {isPast ? "Событие завершено. Участие недоступно." : "Чтобы отправить отчет, нажмите «Участвовать»"}
                     </Text>
                   </View>
-                  <View style={styles.taskPointsBadge}>
-                    <Ionicons name="star" size={12} color={Colors.light.accent} />
-                    <Text style={styles.taskPointsText}>{task.points}</Text>
-                  </View>
-                </View>
-                {isJoined && (
+                )}
+                {tasks.map((task: any) => (
+                  <View key={task.id} style={styles.taskCard}>
+                    <View style={styles.taskHeader}>
+                      <View style={styles.taskIconContainer}>
+                        <Ionicons name="checkbox-outline" size={18} color={Colors.light.tint} />
+                      </View>
+                      <View style={styles.taskContent}>
+                        <Text style={styles.taskTitle}>{task.title}</Text>
+                        <Text style={styles.taskDescription} numberOfLines={2}>
+                          {task.description}
+                        </Text>
+                      </View>
+                      <View style={styles.taskPointsBadge}>
+                        <Ionicons name="star" size={12} color={Colors.light.accent} />
+                        <Text style={styles.taskPointsText}>{task.points}</Text>
+                      </View>
+                    </View>
+                {isJoined && !reportsByTaskId.has(task.id) && (
                   <Pressable
                     style={styles.reportButton}
                     onPress={() => {
                       if (!user) {
                         router.push("/auth");
                         return;
-                      }
-                      router.push(`/report/${event.id}/${task.id}`);
-                    }}
-                  >
+                          }
+                          router.push(`/report/${event.id}/${task.id}`);
+                        }}
+                      >
                     <Ionicons name="document-text-outline" size={16} color={Colors.light.tint} />
-                    <Text style={styles.reportButtonText}>Submit Report</Text>
+                    <Text style={styles.reportButtonText}>Отправить отчет</Text>
                   </Pressable>
+                )}
+                {isJoined && reportsByTaskId.has(task.id) && (
+                  <View style={styles.reportedBadge}>
+                    <Ionicons name="checkmark-circle" size={16} color={Colors.light.success} />
+                    <Text style={styles.reportedText}>Отчет отправлен</Text>
+                  </View>
                 )}
               </View>
             ))}
+          </>
+            )}
           </View>
         )}
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: bottomInset + 8 }]}>
         {!user ? (
-          <Pressable
-            style={styles.joinButton}
-            onPress={() => router.push("/auth")}
-          >
-            <Text style={styles.joinButtonText}>Sign In to Join</Text>
-          </Pressable>
+          isPast ? (
+            <View style={[styles.joinButton, styles.joinButtonDisabled]}>
+              <Text style={styles.joinButtonText}>Событие завершено</Text>
+            </View>
+          ) : (
+            <Pressable
+              style={styles.joinButton}
+              onPress={() => router.push("/auth")}
+            >
+              <Text style={styles.joinButtonText}>Войти, чтобы участвовать</Text>
+            </Pressable>
+          )
         ) : isJoined ? (
           <Pressable
             style={[styles.joinButton, styles.leaveButton]}
@@ -250,11 +359,15 @@ export default function EventDetailScreen() {
               <>
                 <Ionicons name="exit-outline" size={18} color={Colors.light.danger} />
                 <Text style={[styles.joinButtonText, styles.leaveButtonText]}>
-                  Leave Event
+                  Покинуть событие
                 </Text>
               </>
             )}
           </Pressable>
+        ) : isPast ? (
+          <View style={[styles.joinButton, styles.joinButtonDisabled]}>
+            <Text style={styles.joinButtonText}>Событие завершено</Text>
+          </View>
         ) : (
           <Pressable
             style={styles.joinButton}
@@ -266,7 +379,7 @@ export default function EventDetailScreen() {
             ) : (
               <>
                 <Ionicons name="hand-left-outline" size={18} color="#fff" />
-                <Text style={styles.joinButtonText}>Join Event</Text>
+                <Text style={styles.joinButtonText}>Участвовать</Text>
               </>
             )}
           </Pressable>
@@ -338,7 +451,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: Colors.light.tint,
-    textTransform: "capitalize",
   },
   title: {
     fontSize: 22,
@@ -395,6 +507,62 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.light.text,
     marginBottom: 10,
+  },
+  emptyTasks: {
+    alignItems: "center",
+    paddingVertical: 16,
+    gap: 6,
+    backgroundColor: Colors.light.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  emptyTasksTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.light.text,
+  },
+  emptyTasksSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    paddingHorizontal: 16,
+  },
+  createTaskButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: Colors.light.tint,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginTop: 6,
+  },
+  createTaskButtonDisabled: {
+    opacity: 0.7,
+  },
+  createTaskButtonText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  joinHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.light.surfaceSecondary,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  joinHintText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.textSecondary,
   },
   taskCard: {
     backgroundColor: Colors.light.surface,
@@ -460,6 +628,21 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: Colors.light.tint,
   },
+  reportedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: Colors.light.successLight,
+  },
+  reportedText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.success,
+  },
   bottomBar: {
     position: "absolute",
     bottom: 0,
@@ -479,6 +662,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.tint,
     borderRadius: 12,
     paddingVertical: 14,
+  },
+  joinButtonDisabled: {
+    opacity: 0.6,
   },
   joinButtonText: {
     color: "#fff",

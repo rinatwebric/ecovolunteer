@@ -12,19 +12,19 @@ function NativeTabLayout() {
     <NativeTabs>
       <NativeTabs.Trigger name="index">
         <Icon sf={{ default: "leaf", selected: "leaf.fill" }} />
-        <Label>Events</Label>
+        <Label>События</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="map">
         <Icon sf={{ default: "map", selected: "map.fill" }} />
-        <Label>Map</Label>
+        <Label>Карта</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="leaderboard">
         <Icon sf={{ default: "trophy", selected: "trophy.fill" }} />
-        <Label>Leaders</Label>
+        <Label>Лидеры</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <Icon sf={{ default: "person", selected: "person.fill" }} />
-        <Label>Profile</Label>
+        <Label>Профиль</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -74,7 +74,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Events",
+          title: "События",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="leaf-outline" size={size} color={color} />
           ),
@@ -83,7 +83,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="map"
         options={{
-          title: "Map",
+          title: "Карта",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="map-outline" size={size} color={color} />
           ),
@@ -92,7 +92,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="leaderboard"
         options={{
-          title: "Leaders",
+          title: "Лидеры",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="trophy-outline" size={size} color={color} />
           ),
@@ -101,7 +101,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
+          title: "Профиль",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={color} />
           ),

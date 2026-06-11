@@ -23,26 +23,40 @@ export default function AdminScreen() {
     queryKey: ["admin-pending-reports"],
     queryFn: () => api.adminGetReports("pending"),
     enabled: !!user?.isAdmin,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnReconnect: true,
   });
 
   const { data: events } = useQuery({
     queryKey: ["events"],
     queryFn: () => api.getEvents(),
     enabled: !!user?.isAdmin,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnReconnect: true,
   });
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
 
   const pendingCount = pendingReports?.length || 0;
 
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/profile");
+    }
+  };
+
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.topBar}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable style={styles.backButton} onPress={handleGoBack}>
           <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Admin Panel</Text>
+        <Text style={styles.topBarTitle}>Админ-панель</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -65,8 +79,8 @@ export default function AdminScreen() {
             <Ionicons name="add-circle-outline" size={22} color={Colors.light.tint} />
           </View>
           <View style={styles.menuContent}>
-            <Text style={styles.menuTitle}>Create Event</Text>
-            <Text style={styles.menuSubtitle}>Add a new eco-action</Text>
+            <Text style={styles.menuTitle}>Создать событие</Text>
+            <Text style={styles.menuSubtitle}>Добавить новое эко-событие</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.light.tabIconDefault} />
         </Pressable>
@@ -79,9 +93,9 @@ export default function AdminScreen() {
             <Ionicons name="document-text-outline" size={22} color={Colors.light.warning} />
           </View>
           <View style={styles.menuContent}>
-            <Text style={styles.menuTitle}>Review Reports</Text>
+            <Text style={styles.menuTitle}>Проверка отчётов</Text>
             <Text style={styles.menuSubtitle}>
-              {pendingCount} pending review
+              На проверке: {pendingCount}
             </Text>
           </View>
           {pendingCount > 0 && (
@@ -94,7 +108,7 @@ export default function AdminScreen() {
 
         {events && events.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Manage Events</Text>
+            <Text style={styles.sectionTitle}>Управление событиями</Text>
             {events.map((event: any) => (
               <Pressable
                 key={event.id}
@@ -124,7 +138,7 @@ export default function AdminScreen() {
                   }
                 >
                   <Ionicons name="list-outline" size={16} color={Colors.light.tint} />
-                  <Text style={styles.tasksButtonText}>Tasks</Text>
+                  <Text style={styles.tasksButtonText}>Задания</Text>
                 </Pressable>
                 <Ionicons name="chevron-forward" size={18} color={Colors.light.tabIconDefault} />
               </Pressable>

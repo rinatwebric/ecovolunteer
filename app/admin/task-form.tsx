@@ -39,12 +39,12 @@ export default function TaskFormScreen() {
 
   const handleCreateTask = async () => {
     if (!title.trim() || !description.trim()) {
-      Alert.alert("Error", "Please fill in all fields");
+      Alert.alert("Ошибка", "Пожалуйста, заполните все поля");
       return;
     }
     const pts = parseInt(points);
     if (isNaN(pts) || pts <= 0) {
-      Alert.alert("Error", "Points must be a positive number");
+      Alert.alert("Ошибка", "Баллы должны быть положительным числом");
       return;
     }
     setSaving(true);
@@ -60,40 +60,48 @@ export default function TaskFormScreen() {
       setPoints("10");
       qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to create task");
+      Alert.alert("Ошибка", err.message || "Не удалось создать задание");
     }
     setSaving(false);
   };
 
   const handleDeleteTask = async (taskId: string) => {
-    Alert.alert("Delete Task", "Are you sure?", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert("Удалить задание", "Вы уверены?", [
+      { text: "Отмена", style: "cancel" },
       {
-        text: "Delete",
+        text: "Удалить",
         style: "destructive",
         onPress: async () => {
           try {
             await api.adminDeleteTask(taskId);
             qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
           } catch {
-            Alert.alert("Error", "Failed to delete task");
+            Alert.alert("Ошибка", "Не удалось удалить задание");
           }
         },
       },
     ]);
   };
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/admin");
+    }
+  };
 
   return (
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable style={styles.backButton} onPress={handleGoBack}>
           <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
         </Pressable>
         <Text style={styles.topBarTitle} numberOfLines={1}>
-          Tasks: {eventTitle || "Event"}
+          Задания: {eventTitle || "Событие"}
         </Text>
         <View style={{ width: 40 }} />
       </View>
@@ -106,26 +114,26 @@ export default function TaskFormScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Add New Task</Text>
+          <Text style={styles.formTitle}>Добавить задание</Text>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Title</Text>
+            <Text style={styles.label}>Название</Text>
             <TextInput
               style={styles.input}
               value={title}
               onChangeText={setTitle}
-              placeholder="Task title"
+              placeholder="Название задания"
               placeholderTextColor={Colors.light.textSecondary}
             />
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Description</Text>
+            <Text style={styles.label}>Описание</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Task description"
+              placeholder="Описание задания"
               placeholderTextColor={Colors.light.textSecondary}
               multiline
               textAlignVertical="top"
@@ -133,7 +141,7 @@ export default function TaskFormScreen() {
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Points</Text>
+            <Text style={styles.label}>Баллы</Text>
             <TextInput
               style={styles.input}
               value={points}
@@ -153,38 +161,38 @@ export default function TaskFormScreen() {
               <ActivityIndicator size="small" color="#fff" />
             ) : (
               <>
-                <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.addButtonText}>Add Task</Text>
-              </>
-            )}
-          </Pressable>
-        </View>
+              <Ionicons name="add" size={18} color="#fff" />
+              <Text style={styles.addButtonText}>Добавить</Text>
+            </>
+          )}
+        </Pressable>
+      </View>
 
-        <Text style={styles.sectionTitle}>Existing Tasks</Text>
-        {isLoading ? (
-          <ActivityIndicator
-            size="small"
-            color={Colors.light.tint}
-            style={{ marginTop: 20 }}
-          />
-        ) : !existingTasks || existingTasks.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="list-outline" size={36} color={Colors.light.tabIconDefault} />
-            <Text style={styles.emptyText}>No tasks yet</Text>
-          </View>
-        ) : (
-          existingTasks.map((task: any) => (
+      <Text style={styles.sectionTitle}>Список заданий</Text>
+      {isLoading ? (
+        <ActivityIndicator
+          size="small"
+          color={Colors.light.tint}
+          style={{ marginTop: 20 }}
+        />
+      ) : !existingTasks || existingTasks.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Ionicons name="list-outline" size={36} color={Colors.light.tabIconDefault} />
+          <Text style={styles.emptyText}>Заданий пока нет</Text>
+        </View>
+      ) : (
+        existingTasks.map((task: any) => (
             <View key={task.id} style={styles.taskCard}>
               <View style={styles.taskContent}>
                 <Text style={styles.taskTitle}>{task.title}</Text>
                 <Text style={styles.taskDescription} numberOfLines={2}>
                   {task.description}
                 </Text>
-                <View style={styles.taskPointsBadge}>
-                  <Ionicons name="star" size={12} color={Colors.light.accent} />
-                  <Text style={styles.taskPointsText}>{task.points} pts</Text>
-                </View>
+              <View style={styles.taskPointsBadge}>
+                <Ionicons name="star" size={12} color={Colors.light.accent} />
+                <Text style={styles.taskPointsText}>{task.points} баллов</Text>
               </View>
+            </View>
               <Pressable
                 style={styles.deleteTaskButton}
                 onPress={() => handleDeleteTask(task.id)}

@@ -39,3 +39,12 @@ yarn-error.*
 .vercel
 
 .env
+
+# local tooling / dev artifacts
+logs/
+uploads/
+.local/
+attached_assets/
+.replit
+.config/
+.vercel

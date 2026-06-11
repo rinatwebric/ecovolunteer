@@ -21,38 +21,43 @@ export default function AuthScreen() {
   const insets = useSafeAreaInsets();
   const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
   const [city, setCity] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleSubmit = async () => {
     setError("");
-    if (!username.trim() || !password.trim()) {
-      setError("Please fill in all required fields");
+    if (!email.trim() || !password.trim()) {
+      setError("Пожалуйста, заполните все обязательные поля");
       return;
     }
-    if (!isLogin && !name.trim()) {
-      setError("Please enter your name");
+    if (!isLogin && !fullName.trim()) {
+      setError("Пожалуйста, укажите имя и фамилию");
       return;
     }
     setLoading(true);
     try {
       if (isLogin) {
-        await login(username.trim(), password);
+        await login(email.trim(), password);
       } else {
-        await register(username.trim(), password, name.trim(), city.trim() || undefined);
+        await register(
+          email.trim(),
+          password,
+          fullName.trim(),
+          city.trim() || undefined
+        );
       }
       router.back();
     } catch (err: any) {
-      setError(err.message || "Something went wrong");
+      setError(err.message || "Что-то пошло не так");
     }
     setLoading(false);
   };
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
 
   return (
@@ -75,11 +80,11 @@ export default function AuthScreen() {
           <View style={styles.logoCircle}>
             <Ionicons name="leaf" size={36} color={Colors.light.tint} />
           </View>
-          <Text style={styles.logoText}>EcoVolunteer</Text>
+          <Text style={styles.logoText}>Эковолонтер</Text>
         </View>
 
         <Text style={styles.title}>
-          {isLogin ? "Welcome back" : "Create account"}
+          {isLogin ? "Вход" : "Регистрация"}
         </Text>
 
         {error ? (
@@ -91,23 +96,39 @@ export default function AuthScreen() {
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Ionicons name="person-outline" size={18} color={Colors.light.textSecondary} />
+            <Ionicons name="mail-outline" size={18} color={Colors.light.textSecondary} />
             <TextInput
               style={styles.input}
-              placeholder="Username"
+              placeholder="Email"
               placeholderTextColor={Colors.light.textSecondary}
-              value={username}
-              onChangeText={setUsername}
+              value={email}
+              onChangeText={setEmail}
               autoCapitalize="none"
               autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
             />
           </View>
+
+          {!isLogin && (
+            <View style={styles.inputContainer}>
+              <Ionicons name="id-card-outline" size={18} color={Colors.light.textSecondary} />
+              <TextInput
+                style={styles.input}
+                placeholder="Имя и фамилия"
+                placeholderTextColor={Colors.light.textSecondary}
+                value={fullName}
+                onChangeText={setFullName}
+                autoCapitalize="words"
+              />
+            </View>
+          )}
 
           <View style={styles.inputContainer}>
             <Ionicons name="lock-closed-outline" size={18} color={Colors.light.textSecondary} />
             <TextInput
               style={styles.input}
-              placeholder="Password"
+              placeholder="Пароль"
               placeholderTextColor={Colors.light.textSecondary}
               value={password}
               onChangeText={setPassword}
@@ -116,29 +137,16 @@ export default function AuthScreen() {
           </View>
 
           {!isLogin && (
-            <>
-              <View style={styles.inputContainer}>
-                <Ionicons name="text-outline" size={18} color={Colors.light.textSecondary} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Your name"
-                  placeholderTextColor={Colors.light.textSecondary}
-                  value={name}
-                  onChangeText={setName}
-                />
-              </View>
-
-              <View style={styles.inputContainer}>
-                <Ionicons name="location-outline" size={18} color={Colors.light.textSecondary} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="City (optional)"
-                  placeholderTextColor={Colors.light.textSecondary}
-                  value={city}
-                  onChangeText={setCity}
-                />
-              </View>
-            </>
+            <View style={styles.inputContainer}>
+              <Ionicons name="location-outline" size={18} color={Colors.light.textSecondary} />
+              <TextInput
+                style={styles.input}
+                placeholder="Город (необязательно)"
+                placeholderTextColor={Colors.light.textSecondary}
+                value={city}
+                onChangeText={setCity}
+              />
+            </View>
           )}
 
           <Pressable
@@ -150,7 +158,7 @@ export default function AuthScreen() {
               <ActivityIndicator size="small" color="#fff" />
             ) : (
               <Text style={styles.submitButtonText}>
-                {isLogin ? "Sign In" : "Sign Up"}
+                {isLogin ? "Войти" : "Зарегистрироваться"}
               </Text>
             )}
           </Pressable>
@@ -160,12 +168,15 @@ export default function AuthScreen() {
             onPress={() => {
               setIsLogin(!isLogin);
               setError("");
+              if (isLogin) {
+                setFullName("");
+              }
             }}
           >
             <Text style={styles.switchText}>
               {isLogin
-                ? "Don't have an account? Sign up"
-                : "Already have an account? Sign in"}
+                ? "Нет аккаунта? Зарегистрируйтесь"
+                : "Уже есть аккаунт? Войдите"}
             </Text>
           </Pressable>
         </View>
@@ -214,6 +225,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     color: Colors.light.text,
     textAlign: "center",
+    lineHeight: 30,
     marginBottom: 20,
   },
   errorBanner: {
@@ -268,11 +280,12 @@ const styles = StyleSheet.create({
   },
   switchButton: {
     alignItems: "center",
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   switchText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: Colors.light.tint,
+    lineHeight: 20,
   },
 });

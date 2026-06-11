@@ -17,12 +17,17 @@ import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
-import { getApiUrl } from "@/lib/query-client";
 
 const STATUS_COLORS: Record<string, string> = {
   pending: Colors.light.pending,
   approved: Colors.light.approved,
   rejected: Colors.light.rejected,
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "На проверке",
+  approved: "Одобрено",
+  rejected: "Отклонено",
 };
 
 export default function AdminReportsScreen() {
@@ -32,9 +37,18 @@ export default function AdminReportsScreen() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
-  const { data: reports, isLoading } = useQuery({
+  const {
+    data: reports,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["admin-reports", filter],
     queryFn: () => api.adminGetReports(filter === "pending" ? "pending" : undefined),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnReconnect: true,
   });
 
   const moderateMutation = useMutation({
@@ -47,6 +61,12 @@ export default function AdminReportsScreen() {
       approve: boolean;
       reason?: string;
     }) => api.adminModerateReport(id, approve, reason),
+    onError: (err: any) => {
+      Alert.alert(
+        "Ошибка",
+        err?.message || "Не удалось обновить отчет"
+      );
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-reports"] });
       qc.invalidateQueries({ queryKey: ["admin-pending-reports"] });
@@ -73,16 +93,24 @@ export default function AdminReportsScreen() {
     }
   };
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
+
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/admin");
+    }
+  };
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.topBar}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable style={styles.backButton} onPress={handleGoBack}>
           <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Reports</Text>
+        <Text style={styles.topBarTitle}>Отчёты</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -100,7 +128,7 @@ export default function AdminReportsScreen() {
               filter === "pending" && styles.filterTextActive,
             ]}
           >
-            Pending
+            На проверке
           </Text>
         </Pressable>
         <Pressable
@@ -116,7 +144,7 @@ export default function AdminReportsScreen() {
               filter === "all" && styles.filterTextActive,
             ]}
           >
-            All
+            Все
           </Text>
         </Pressable>
       </View>
@@ -124,6 +152,23 @@ export default function AdminReportsScreen() {
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.light.tint} />
+        </View>
+      ) : isError ? (
+        <View style={styles.errorState}>
+          <Ionicons name="alert-circle" size={40} color={Colors.light.danger} />
+          <Text style={styles.errorTitle}>Ошибка загрузки</Text>
+          <Text style={styles.errorMessage}>
+            {typeof error === "string"
+              ? error
+              : error instanceof Error
+              ? error.message
+              : typeof (error as any)?.message === "string"
+              ? (error as any).message
+              : "Не удалось загрузить отчёты"}
+          </Text>
+          <Pressable style={styles.retryButton} onPress={() => refetch()}>
+            <Text style={styles.retryText}>Повторить</Text>
+          </Pressable>
         </View>
       ) : (
         <ScrollView
@@ -135,11 +180,11 @@ export default function AdminReportsScreen() {
           {!reports || reports.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="document-text-outline" size={48} color={Colors.light.tabIconDefault} />
-              <Text style={styles.emptyTitle}>No reports</Text>
+              <Text style={styles.emptyTitle}>Нет отчётов</Text>
               <Text style={styles.emptySubtitle}>
                 {filter === "pending"
-                  ? "No reports pending review"
-                  : "No reports submitted yet"}
+                  ? "Нет отчётов на проверке"
+                  : "Пока нет отправленных отчётов"}
               </Text>
             </View>
           ) : (
@@ -172,12 +217,12 @@ export default function AdminReportsScreen() {
                         },
                       ]}
                     >
-                      {report.moderationStatus}
+                      {STATUS_LABELS[report.moderationStatus] || report.moderationStatus}
                     </Text>
                   </View>
                   <View style={styles.pointsBadge}>
                     <Ionicons name="star" size={12} color={Colors.light.accent} />
-                    <Text style={styles.pointsText}>{report.taskPoints} pts</Text>
+                    <Text style={styles.pointsText}>{report.taskPoints} баллов</Text>
                   </View>
                 </View>
 
@@ -195,9 +240,7 @@ export default function AdminReportsScreen() {
                       <Image
                         key={i}
                         source={{
-                          uri: url.startsWith("http")
-                            ? url
-                            : `${getApiUrl()}${url.replace(/^\//, "")}`,
+                          uri: url,
                         }}
                         style={styles.reportPhoto}
                       />
@@ -217,7 +260,7 @@ export default function AdminReportsScreen() {
                       disabled={moderateMutation.isPending}
                     >
                       <Ionicons name="checkmark" size={18} color="#fff" />
-                      <Text style={styles.approveText}>Approve</Text>
+                      <Text style={styles.approveText}>Одобрить</Text>
                     </Pressable>
                     <Pressable
                       style={styles.rejectButton}
@@ -225,7 +268,7 @@ export default function AdminReportsScreen() {
                       disabled={moderateMutation.isPending}
                     >
                       <Ionicons name="close" size={18} color={Colors.light.danger} />
-                      <Text style={styles.rejectText}>Reject</Text>
+                      <Text style={styles.rejectText}>Отклонить</Text>
                     </Pressable>
                   </View>
                 )}
@@ -236,7 +279,7 @@ export default function AdminReportsScreen() {
                       style={styles.rejectInput}
                       value={rejectReason}
                       onChangeText={setRejectReason}
-                      placeholder="Reason for rejection (optional)"
+                      placeholder="Причина отклонения (необязательно)"
                       placeholderTextColor={Colors.light.textSecondary}
                     />
                     <View style={styles.rejectActions}>
@@ -244,14 +287,14 @@ export default function AdminReportsScreen() {
                         style={styles.rejectCancelButton}
                         onPress={() => setRejectingId(null)}
                       >
-                        <Text style={styles.rejectCancelText}>Cancel</Text>
+                        <Text style={styles.rejectCancelText}>Отмена</Text>
                       </Pressable>
                       <Pressable
                         style={styles.rejectConfirmButton}
                         onPress={() => handleReject(report.id)}
                       >
                         <Text style={styles.rejectConfirmText}>
-                          Confirm Reject
+                          Подтвердить
                         </Text>
                       </Pressable>
                     </View>
@@ -325,6 +368,36 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  errorState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  errorTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.light.text,
+  },
+  errorMessage: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+  },
+  retryButton: {
+    marginTop: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: Colors.light.tint,
+  },
+  retryText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
   content: {
     paddingHorizontal: 20,
   },
@@ -373,7 +446,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    textTransform: "capitalize",
   },
   pointsBadge: {
     flexDirection: "row",

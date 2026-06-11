@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -12,10 +12,14 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
+import { consumePendingLocation } from "@/lib/location-store";
 
 const CATEGORIES = [
   "cleanup",
@@ -25,6 +29,15 @@ const CATEGORIES = [
   "wildlife",
   "water",
 ];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  cleanup: "Уборка",
+  planting: "Посадка",
+  recycling: "Переработка",
+  education: "Образование",
+  wildlife: "Дикая природа",
+  water: "Вода",
+};
 
 export default function EventFormScreen() {
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
@@ -41,21 +54,34 @@ export default function EventFormScreen() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("cleanup");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [lat, setLat] = useState("55.7558");
-  const [lng, setLng] = useState("37.6173");
+  const [startDate, setStartDate] = useState<Date>(new Date());
+  const [endDate, setEndDate] = useState<Date>(new Date());
+  const [lat, setLat] = useState("");
+  const [lng, setLng] = useState("");
   const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+  const [pickerMode, setPickerMode] = useState<"date" | "time">("date");
+  const [activeField, setActiveField] = useState<"start" | "end">("start");
+  const [error, setError] = useState("");
+
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/admin");
+    }
+  };
 
   useEffect(() => {
     if (existingEvent) {
       setTitle(existingEvent.title);
       setDescription(existingEvent.description);
       setCategory(existingEvent.category);
-      setStartDate(new Date(existingEvent.startAt).toISOString().slice(0, 16));
-      setEndDate(new Date(existingEvent.endAt).toISOString().slice(0, 16));
+      setStartDate(new Date(existingEvent.startAt));
+      setEndDate(new Date(existingEvent.endAt));
       setLat(existingEvent.lat.toString());
       setLng(existingEvent.lng.toString());
       setAddress(existingEvent.address || "");
@@ -63,26 +89,154 @@ export default function EventFormScreen() {
       const now = new Date();
       const tomorrow = new Date(now.getTime() + 86400000);
       const tomorrowEnd = new Date(tomorrow.getTime() + 3600000 * 3);
-      setStartDate(tomorrow.toISOString().slice(0, 16));
-      setEndDate(tomorrowEnd.toISOString().slice(0, 16));
+      setStartDate(tomorrow);
+      setEndDate(tomorrowEnd);
     }
   }, [existingEvent]);
 
-  const handleSave = async () => {
-    if (!title.trim() || !description.trim() || !startDate || !endDate) {
-      Alert.alert("Error", "Please fill in all required fields");
+  useFocusEffect(
+    useCallback(() => {
+      const picked = consumePendingLocation();
+      if (picked) {
+        setLat(picked.lat.toFixed(6));
+        setLng(picked.lng.toFixed(6));
+        setError("");
+      }
+    }, [])
+  );
+
+  useEffect(() => {
+    const picked = consumePendingLocation();
+    if (picked) {
+      setLat(picked.lat.toFixed(6));
+      setLng(picked.lng.toFixed(6));
+      setError("");
+    }
+    
+    const handleFocus = () => {
+      const picked = consumePendingLocation();
+      if (picked) {
+        setLat(picked.lat.toFixed(6));
+        setLng(picked.lng.toFixed(6));
+        setError("");
+      }
+    };
+    
+    // Polling as a fallback to guarantee updates when returning from map picker on web
+    const interval = setInterval(() => {
+      const picked = consumePendingLocation();
+      if (picked) {
+        setLat(picked.lat.toFixed(6));
+        setLng(picked.lng.toFixed(6));
+        setError("");
+      }
+    }, 300);
+    
+    if (Platform.OS === "web") {
+      window.addEventListener("focus", handleFocus);
+      return () => {
+        window.removeEventListener("focus", handleFocus);
+        clearInterval(interval);
+      };
+    }
+    return () => clearInterval(interval);
+  }, []);
+
+  const formatDateTime = (value: Date) =>
+    value.toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+  const toInputValue = (value: Date) => {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+  };
+
+  const parseInputValue = (value: string) => {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
+  const openPicker = (field: "start" | "end") => {
+    setActiveField(field);
+    setPickerMode("date");
+    setShowPicker(true);
+  };
+
+  const handlePickerChange = (event: any, selected?: Date) => {
+    if (Platform.OS === "android" && event?.type === "dismissed") {
+      setShowPicker(false);
       return;
     }
+    if (!selected) return;
+
+    if (Platform.OS === "android") {
+      const current = activeField === "start" ? startDate : endDate;
+      if (pickerMode === "date") {
+        const updated = new Date(current);
+        updated.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
+        if (activeField === "start") setStartDate(updated);
+        else setEndDate(updated);
+        setPickerMode("time");
+        setShowPicker(true);
+        return;
+      }
+      const updated = new Date(current);
+      updated.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
+      if (activeField === "start") setStartDate(updated);
+      else setEndDate(updated);
+      setShowPicker(false);
+      return;
+    }
+
+    if (activeField === "start") setStartDate(selected);
+    else setEndDate(selected);
+    setShowPicker(false);
+  };
+
+  const handleSave = async () => {
+    setError("");
+    if (!title.trim() || !description.trim()) {
+      setError("Пожалуйста, заполните все обязательные поля");
+      return;
+    }
+
+    const startAtDate = startDate;
+    const endAtDate = endDate;
+    if (Number.isNaN(startAtDate.getTime()) || Number.isNaN(endAtDate.getTime())) {
+      setError("Укажите корректные дату и время");
+      return;
+    }
+    const now = new Date();
+    if (startAtDate.getTime() < now.getTime()) {
+      setError("Дата начала должна быть в будущем");
+      return;
+    }
+    if (endAtDate.getTime() <= startAtDate.getTime()) {
+      setError("Дата окончания должна быть позже начала");
+      return;
+    }
+    const latValue = parseFloat(lat);
+    const lngValue = parseFloat(lng);
+    if (!Number.isFinite(latValue) || !Number.isFinite(lngValue)) {
+      setError("Укажите место: нажмите «Определить» или выберите его «На карте»");
+      return;
+    }
+
     setSaving(true);
     try {
       const data = {
         title: title.trim(),
         description: description.trim(),
         category,
-        startAt: new Date(startDate).toISOString(),
-        endAt: new Date(endDate).toISOString(),
-        lat: parseFloat(lat),
-        lng: parseFloat(lng),
+        startAt: startDate.toISOString(),
+        endAt: endDate.toISOString(),
+        lat: latValue,
+        lng: lngValue,
         address: address.trim() || null,
       };
 
@@ -94,74 +248,158 @@ export default function EventFormScreen() {
 
       qc.invalidateQueries({ queryKey: ["events"] });
       qc.invalidateQueries({ queryKey: ["events-map"] });
-      router.back();
+      handleGoBack();
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to save event");
+      setError(err.message || "Не удалось сохранить событие");
     }
     setSaving(false);
   };
 
-  const handleDelete = async () => {
-    Alert.alert("Delete Event", "Are you sure? This will also delete all tasks and reports.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          setDeleting(true);
-          try {
-            await api.adminDeleteEvent(eventId!);
-            qc.invalidateQueries({ queryKey: ["events"] });
-            router.back();
-          } catch {
-            Alert.alert("Error", "Failed to delete event");
-          }
-          setDeleting(false);
+  const handleDetectLocation = async () => {
+    setLocationLoading(true);
+    setError("");
+
+    if (Platform.OS === "web") {
+      if (!navigator.geolocation) {
+        setError("Геолокация не поддерживается вашим браузером");
+        setLocationLoading(false);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLat(position.coords.latitude.toFixed(6));
+          setLng(position.coords.longitude.toFixed(6));
+          setLocationLoading(false);
         },
-      },
-    ]);
+        (error) => {
+          console.error("Web geolocation error:", error);
+          let errMsg = "Не удалось определить местоположение";
+          if (error.code === error.PERMISSION_DENIED) {
+            errMsg = "Разрешение на доступ к геоданным отклонено. Разрешите доступ к местоположению в настройках браузера/сайта.";
+          } else if (error.code === error.POSITION_UNAVAILABLE) {
+            errMsg = "Службы геолокации недоступны или отключены в вашей системе.";
+          } else if (error.code === error.TIMEOUT) {
+            errMsg = "Истекло время ожидания при запросе местоположения.";
+          }
+          setError(`${errMsg} (${error.message || 'Ошибка ' + error.code})`);
+          setLocationLoading(false);
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+      );
+      return;
+    }
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setError("Нужно разрешение на доступ к геолокации");
+        setLocationLoading(false);
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setLat(pos.coords.latitude.toFixed(6));
+      setLng(pos.coords.longitude.toFixed(6));
+    } catch (err: any) {
+      setError(`Не удалось определить местоположение: ${err?.message || err}`);
+    }
+    setLocationLoading(false);
   };
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const handlePickOnMap = () => {
+    router.push({
+      pathname: "/admin/location-picker",
+      params: { lat, lng },
+    });
+  };
+
+  const handleDelete = async () => {
+    if (Platform.OS === "web") {
+      const confirmDelete = window.confirm("Вы уверены? Это также удалит все задания и отчеты.");
+      if (!confirmDelete) return;
+      
+      setDeleting(true);
+      try {
+        await api.adminDeleteEvent(eventId!);
+        qc.invalidateQueries({ queryKey: ["events"] });
+        handleGoBack();
+      } catch {
+        setError("Не удалось удалить событие");
+      }
+      setDeleting(false);
+      return;
+    }
+
+    Alert.alert(
+      "Удалить событие",
+      "Вы уверены? Это также удалит все задания и отчеты.",
+      [
+        { text: "Отмена", style: "cancel" },
+        {
+          text: "Удалить",
+          style: "destructive",
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await api.adminDeleteEvent(eventId!);
+              qc.invalidateQueries({ queryKey: ["events"] });
+              handleGoBack();
+            } catch {
+              setError("Не удалось удалить событие");
+            }
+            setDeleting(false);
+          },
+        },
+      ]
+    );
+  };
+
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
   const bottomInset = Platform.OS === "web" ? 34 : insets.bottom;
 
   return (
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable style={styles.backButton} onPress={handleGoBack}>
           <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
         </Pressable>
         <Text style={styles.topBarTitle}>
-          {isEditing ? "Edit Event" : "New Event"}
+          {isEditing ? "Редактировать событие" : "Новое событие"}
         </Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: bottomInset + 80 },
-        ]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 80 }]}
         keyboardShouldPersistTaps="handled"
       >
+        {error ? (
+          <View style={styles.errorBanner}>
+            <Ionicons name="alert-circle" size={16} color={Colors.light.danger} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
+        
         <View style={styles.field}>
-          <Text style={styles.label}>Title *</Text>
+          <Text style={styles.label}>Название *</Text>
           <TextInput
             style={styles.input}
             value={title}
             onChangeText={setTitle}
-            placeholder="Event title"
+            placeholder="Название события"
             placeholderTextColor={Colors.light.textSecondary}
           />
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Description *</Text>
+          <Text style={styles.label}>Описание *</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
             value={description}
             onChangeText={setDescription}
-            placeholder="Event description"
+            placeholder="Описание события"
             placeholderTextColor={Colors.light.textSecondary}
             multiline
             numberOfLines={4}
@@ -170,24 +408,18 @@ export default function EventFormScreen() {
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Category</Text>
+          <Text style={styles.label}>Категория</Text>
           <View style={styles.categoryRow}>
             {CATEGORIES.map((c) => (
               <Pressable
                 key={c}
-                style={[
-                  styles.categoryChip,
-                  category === c && styles.categoryChipActive,
-                ]}
+                style={[styles.categoryChip, category === c && styles.categoryChipActive]}
                 onPress={() => setCategory(c)}
               >
                 <Text
-                  style={[
-                    styles.categoryChipText,
-                    category === c && styles.categoryChipTextActive,
-                  ]}
+                  style={[styles.categoryChipText, category === c && styles.categoryChipTextActive]}
                 >
-                  {c}
+                  {CATEGORY_LABELS[c] || c}
                 </Text>
               </Pressable>
             ))}
@@ -195,80 +427,115 @@ export default function EventFormScreen() {
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Start Date *</Text>
-          <TextInput
-            style={styles.input}
-            value={startDate}
-            onChangeText={setStartDate}
-            placeholder="YYYY-MM-DDTHH:mm"
-            placeholderTextColor={Colors.light.textSecondary}
-          />
+          <Text style={styles.label}>Начало *</Text>
+          {Platform.OS === "web" ? (
+            <TextInput
+              style={styles.input}
+              value={toInputValue(startDate)}
+              onChangeText={(value) => {
+                const parsed = parseInputValue(value);
+                if (parsed) setStartDate(parsed);
+              }}
+              placeholder="ГГГГ-ММ-ДДTЧЧ:мм"
+              placeholderTextColor={Colors.light.textSecondary}
+            />
+          ) : (
+            <Pressable style={styles.dateField} onPress={() => openPicker("start")}>
+              <Ionicons name="calendar-outline" size={18} color={Colors.light.tint} />
+              <Text style={styles.dateFieldText}>{formatDateTime(startDate)}</Text>
+            </Pressable>
+          )}
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>End Date *</Text>
-          <TextInput
-            style={styles.input}
-            value={endDate}
-            onChangeText={setEndDate}
-            placeholder="YYYY-MM-DDTHH:mm"
-            placeholderTextColor={Colors.light.textSecondary}
-          />
+          <Text style={styles.label}>Окончание *</Text>
+          {Platform.OS === "web" ? (
+            <TextInput
+              style={styles.input}
+              value={toInputValue(endDate)}
+              onChangeText={(value) => {
+                const parsed = parseInputValue(value);
+                if (parsed) setEndDate(parsed);
+              }}
+              placeholder="ГГГГ-ММ-ДДTЧЧ:мм"
+              placeholderTextColor={Colors.light.textSecondary}
+            />
+          ) : (
+            <Pressable style={styles.dateField} onPress={() => openPicker("end")}>
+              <Ionicons name="calendar-outline" size={18} color={Colors.light.tint} />
+              <Text style={styles.dateFieldText}>{formatDateTime(endDate)}</Text>
+            </Pressable>
+          )}
         </View>
 
-        <View style={styles.rowFields}>
-          <View style={[styles.field, { flex: 1 }]}>
-            <Text style={styles.label}>Latitude</Text>
-            <TextInput
-              style={styles.input}
-              value={lat}
-              onChangeText={setLat}
-              placeholder="55.7558"
-              placeholderTextColor={Colors.light.textSecondary}
-              keyboardType="decimal-pad"
-            />
-          </View>
-          <View style={[styles.field, { flex: 1 }]}>
-            <Text style={styles.label}>Longitude</Text>
-            <TextInput
-              style={styles.input}
-              value={lng}
-              onChangeText={setLng}
-              placeholder="37.6173"
-              placeholderTextColor={Colors.light.textSecondary}
-              keyboardType="decimal-pad"
-            />
+        <View style={styles.field}>
+          <Text style={styles.label}>Место *</Text>
+          <View style={styles.locationRow}>
+            <View style={styles.locationInfo}>
+              <Ionicons name="location-outline" size={18} color={Colors.light.tint} />
+              <Text style={styles.locationText}>
+                {Number.isFinite(parseFloat(lat)) && Number.isFinite(parseFloat(lng))
+                  ? `${parseFloat(lat).toFixed(6)}, ${parseFloat(lng).toFixed(6)}`
+                  : "Местоположение не задано"}
+              </Text>
+            </View>
+            <View style={styles.locationActions}>
+              <Pressable
+                style={[styles.locationButton, locationLoading && styles.locationButtonDisabled]}
+                onPress={handleDetectLocation}
+                disabled={locationLoading}
+              >
+                {locationLoading ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="locate-outline" size={16} color="#fff" />
+                    <Text style={styles.locationButtonText}>Определить</Text>
+                  </>
+                )}
+              </Pressable>
+              <Pressable style={styles.locationButtonSecondary} onPress={handlePickOnMap}>
+                <Ionicons name="map-outline" size={16} color={Colors.light.tint} />
+                <Text style={styles.locationButtonSecondaryText}>На карте</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Address</Text>
+          <Text style={styles.label}>Адрес</Text>
           <TextInput
             style={styles.input}
             value={address}
             onChangeText={setAddress}
-            placeholder="Street, City"
+            placeholder="Улица, город"
             placeholderTextColor={Colors.light.textSecondary}
           />
         </View>
 
         {isEditing && (
-          <Pressable
-            style={styles.deleteButton}
-            onPress={handleDelete}
-            disabled={deleting}
-          >
+          <Pressable style={styles.deleteButton} onPress={handleDelete} disabled={deleting}>
             {deleting ? (
               <ActivityIndicator size="small" color={Colors.light.danger} />
             ) : (
               <>
                 <Ionicons name="trash-outline" size={18} color={Colors.light.danger} />
-                <Text style={styles.deleteText}>Delete Event</Text>
+                <Text style={styles.deleteText}>Удалить событие</Text>
               </>
             )}
           </Pressable>
         )}
       </ScrollView>
+
+      {showPicker && Platform.OS !== "web" && (
+        <DateTimePicker
+          value={activeField === "start" ? startDate : endDate}
+          mode={Platform.OS === "ios" ? "datetime" : pickerMode}
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          minimumDate={activeField === "start" ? new Date() : startDate}
+          onChange={handlePickerChange}
+        />
+      )}
 
       <View style={[styles.bottomBar, { paddingBottom: bottomInset + 8 }]}>
         <Pressable
@@ -280,7 +547,7 @@ export default function EventFormScreen() {
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <Text style={styles.saveText}>
-              {isEditing ? "Save Changes" : "Create Event"}
+              {isEditing ? "Сохранить изменения" : "Создать событие"}
             </Text>
           )}
         </Pressable>
@@ -340,6 +607,22 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.light.text,
   },
+  dateField: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.light.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  dateFieldText: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.text,
+  },
   textArea: {
     minHeight: 80,
   },
@@ -364,7 +647,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: Colors.light.textSecondary,
-    textTransform: "capitalize",
   },
   categoryChipTextActive: {
     color: "#fff",
@@ -372,6 +654,62 @@ const styles = StyleSheet.create({
   rowFields: {
     flexDirection: "row",
     gap: 12,
+  },
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: Colors.light.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  locationInfo: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  locationActions: {
+    gap: 6,
+  },
+  locationText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.text,
+  },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.light.tint,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  locationButtonDisabled: {
+    opacity: 0.7,
+  },
+  locationButtonText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  locationButtonSecondary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.light.surfaceSecondary,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  locationButtonSecondaryText: {
+    color: Colors.light.tint,
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
   deleteButton: {
     flexDirection: "row",
@@ -396,6 +734,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.light.border,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.light.dangerLight,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.danger,
+    flex: 1,
   },
   saveButton: {
     backgroundColor: Colors.light.tint,

@@ -17,9 +17,9 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 const PERIODS = [
-  { key: "week", label: "Week" },
-  { key: "month", label: "Month" },
-  { key: "all", label: "All Time" },
+  { key: "week", label: "Неделя" },
+  { key: "month", label: "Месяц" },
+  { key: "all", label: "За всё время" },
 ];
 
 function LeaderRow({ item, index }: { item: any; index: number }) {
@@ -65,16 +65,22 @@ export default function LeaderboardScreen() {
     queryFn: () => api.getLeaderboard(period),
   });
 
-  const topInset = Platform.OS === "web" ? 67 : insets.top;
+  const topInset = Platform.OS === "web" ? 0 : insets.top;
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Leaderboard</Text>
+        <View style={styles.logoContainer}>
+          <View style={styles.logoCircle}>
+            <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+          </View>
+          <Text style={styles.logoText}>Эковолонтер</Text>
+        </View>
+        <Text style={styles.headerTitle}>Таблица лидеров</Text>
         {user && (
           <View style={styles.myPoints}>
             <Ionicons name="star" size={16} color={Colors.light.accent} />
-            <Text style={styles.myPointsText}>{user.pointsTotal} pts</Text>
+            <Text style={styles.myPointsText}>{user.pointsTotal} очков</Text>
           </View>
         )}
       </View>
@@ -124,9 +130,9 @@ export default function LeaderboardScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Ionicons name="trophy-outline" size={48} color={Colors.light.tabIconDefault} />
-              <Text style={styles.emptyTitle}>No leaders yet</Text>
+              <Text style={styles.emptyTitle}>Пока нет лидеров</Text>
               <Text style={styles.emptySubtitle}>
-                Complete tasks to earn points
+                Выполняйте задания, чтобы получать очки
               </Text>
             </View>
           }
@@ -143,16 +149,33 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 12,
     paddingBottom: 4,
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  logoCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.light.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoText: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: Colors.light.tint,
+    marginTop: 6,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 24,
     fontFamily: "Inter_700Bold",
     color: Colors.light.text,
+    textAlign: "center",
   },
   myPoints: {
     flexDirection: "row",
@@ -162,6 +185,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
+    marginTop: 6,
   },
   myPointsText: {
     fontSize: 13,
