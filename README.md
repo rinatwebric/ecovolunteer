@@ -22,6 +22,26 @@ npm run lint
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover: [docs/TECHNICAL.md](docs/TECHNICAL.md)
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01-events.png" width="260" alt="Events list"/>
+  <img src="docs/screenshots/02-event-details.png" width="260" alt="Event details"/>
+</p>
+<p align="center"><sub>Events · Event details</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/03-map.png" width="260" alt="Map"/>
+  <img src="docs/screenshots/04-profile.png" width="260" alt="Profile"/>
+</p>
+<p align="center"><sub>Map with geolocation · Profile & achievements</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/05-admin-reports.png" width="260" alt="Report moderation"/>
+  <img src="docs/screenshots/06-admin-panel.png" width="260" alt="Admin panel"/>
+</p>
+<p align="center"><sub>Report moderation · Admin panel</sub></p>
+
 ---
 
 ## EcoVolunteer — RU
@@ -157,10 +177,6 @@ where id = 'your-user-uuid';
 create unique index if not exists reports_user_task_unique
 on public.reports (user_id, task_id);
 ```
-
-## Скриншоты
-
-> Добавьте скриншоты в `docs/screenshots/` и вставьте ссылки сюда перед защитой курсовой или публикацией в портфолио.
 
 ## License
 
