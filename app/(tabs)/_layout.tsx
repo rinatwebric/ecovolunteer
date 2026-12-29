@@ -4,7 +4,13 @@ import { NativeTabs, Icon, Label } from "expo-router/unstable-native-tabs";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useEffect } from "react";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { usePreferences } from "@/lib/preferences";
 
 function NativeTabLayout() {
@@ -28,6 +34,38 @@ function NativeTabLayout() {
         <Label>{t("tab.profile")}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
+  );
+}
+
+function AnimatedTabIcon({
+  focused,
+  color,
+  size,
+  name,
+}: {
+  focused: boolean;
+  color: string;
+  size: number;
+  name: React.ComponentProps<typeof Ionicons>["name"];
+}) {
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(focused && !reduceMotion ? 1.18 : 1);
+
+  useEffect(() => {
+    scale.value = withSpring(focused && !reduceMotion ? 1.18 : 1, {
+      damping: 15,
+      stiffness: 320,
+    });
+  }, [focused, reduceMotion, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View style={animatedStyle}>
+      <Ionicons name={name} size={size} color={color} />
+    </Animated.View>
   );
 }
 
@@ -78,8 +116,8 @@ function ClassicTabLayout() {
         name="index"
         options={{
           title: t("tab.events"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="leaf-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon focused={focused} color={color} size={size} name="leaf-outline" />
           ),
         }}
       />
@@ -87,8 +125,8 @@ function ClassicTabLayout() {
         name="map"
         options={{
           title: t("tab.map"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon focused={focused} color={color} size={size} name="map-outline" />
           ),
         }}
       />
@@ -96,8 +134,8 @@ function ClassicTabLayout() {
         name="leaderboard"
         options={{
           title: t("tab.leaderboard"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trophy-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon focused={focused} color={color} size={size} name="trophy-outline" />
           ),
         }}
       />
@@ -105,8 +143,8 @@ function ClassicTabLayout() {
         name="profile"
         options={{
           title: t("tab.profile"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon focused={focused} color={color} size={size} name="person-outline" />
           ),
         }}
       />

@@ -146,6 +146,9 @@ const ru = {
   "preferences.themeLight": "Светлая",
   "preferences.themeDark": "Тёмная",
   "preferences.themeSystem": "Системная",
+  "preferences.switchToLight": "Включить светлую тему",
+  "preferences.switchToDark": "Включить тёмную тему",
+  "preferences.switchToSystem": "Включить системную тему",
 
   "notFound.title": "Страница не найдена",
   "notFound.heading": "Такой страницы не существует.",
@@ -432,6 +435,9 @@ const en: Record<TranslationKey, string> = {
   "preferences.themeLight": "Light",
   "preferences.themeDark": "Dark",
   "preferences.themeSystem": "System",
+  "preferences.switchToLight": "Switch to light theme",
+  "preferences.switchToDark": "Switch to dark theme",
+  "preferences.switchToSystem": "Switch to system theme",
 
   "notFound.title": "Page not found",
   "notFound.heading": "This page doesn't exist.",

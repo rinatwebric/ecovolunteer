@@ -25,7 +25,7 @@ type EventPoint = {
   lng: number;
 };
 
-const DEFAULT_CENTER: [number, number] = [55.7558, 37.6173];
+const DEFAULT_CENTER: [number, number] = [30.2672, -97.7431];
 
 let leafletIconsConfigured = false;
 function configureLeafletIcons() {
@@ -142,6 +142,17 @@ export default function MapScreen() {
           border: none !important;
           filter: drop-shadow(0px 3px 5px rgba(0,0,0,0.3));
         }
+        @keyframes ec-marker-drop {
+          0% { transform: translateY(-16px); opacity: 0; }
+          55% { opacity: 1; }
+          100% { transform: translateY(0); opacity: 1; }
+        }
+        .custom-leaflet-marker svg {
+          animation: ec-marker-drop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .custom-leaflet-marker svg { animation: none; }
+        }
       `}</style>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{t("map.title")}</Text>
@@ -160,8 +171,8 @@ export default function MapScreen() {
             scrollWheelZoom
           >
             <TileLayer
-              attribution={theme.scheme === "dark" ? "&copy; OpenStreetMap contributors &copy; CARTO" : "&copy; OpenStreetMap contributors"}
-              url={theme.scheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
+              attribution='&copy; OpenStreetMap contributors'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <FitBounds points={points} enabled={!userLocation} />
             <CenterOnLocation location={userLocation} />

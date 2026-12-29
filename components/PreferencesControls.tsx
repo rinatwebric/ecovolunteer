@@ -3,86 +3,35 @@ import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { Palette } from "@/constants/colors";
 import { usePreferences, type ThemeMode } from "@/lib/preferences";
-import type { Language } from "@/lib/i18n";
+import type { Language, TranslationKey } from "@/lib/i18n";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
 
-const LANGUAGE_OPTIONS: { lang: Language; label: string }[] = [
-  { lang: "en", label: "English" },
-  { lang: "ru", label: "Русский" },
-];
+const THEME_CYCLE: ThemeMode[] = ["light", "dark", "system"];
+
+const THEME_ICONS: Record<ThemeMode, string> = {
+  light: "sunny-outline",
+  dark: "moon-outline",
+  system: "contrast-outline",
+};
+
+const THEME_SWITCH_LABELS: Record<ThemeMode, TranslationKey> = {
+  light: "preferences.switchToLight",
+  dark: "preferences.switchToDark",
+  system: "preferences.switchToSystem",
+};
 
 /**
- * Language + theme segmented controls. Segments have a fixed height and
- * centered content so a row can never stretch them; the selected segment
- * carries the brand tint (color on the data/selection, not on chrome).
- */
-export function PreferencesControls() {
-  const { theme, t, language, setLanguage, themeMode, setThemeMode } = usePreferences();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const themeOptions: { mode: ThemeMode; label: string }[] = [
-    { mode: "light", label: t("preferences.themeLight") },
-    { mode: "dark", label: t("preferences.themeDark") },
-    { mode: "system", label: t("preferences.themeSystem") },
-  ];
-
-  return (
-    <View style={styles.card}>
-      <Text style={styles.label}>{t("preferences.language")}</Text>
-      <View style={styles.segmentRow}>
-        {LANGUAGE_OPTIONS.map((option) => {
-          const active = language === option.lang;
-          return (
-            <AnimatedPressable
-              key={option.lang}
-              accessibilityRole="button"
-              accessibilityLabel={option.label}
-              accessibilityState={{ selected: active }}
-              style={[styles.segment, active && styles.segmentActive]}
-              onPress={() => setLanguage(option.lang)}
-            >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                {option.label}
-              </Text>
-            </AnimatedPressable>
-          );
-        })}
-      </View>
-
-      <Text style={[styles.label, styles.labelSecond]}>{t("preferences.theme")}</Text>
-      <View style={styles.segmentRow}>
-        {themeOptions.map((option) => {
-          const active = themeMode === option.mode;
-          return (
-            <AnimatedPressable
-              key={option.mode}
-              accessibilityRole="button"
-              accessibilityLabel={option.label}
-              accessibilityState={{ selected: active }}
-              style={[styles.segment, active && styles.segmentActive]}
-              onPress={() => setThemeMode(option.mode)}
-            >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                {option.label}
-              </Text>
-            </AnimatedPressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-/**
- * One-tap language/theme toggles for screen headers: globe chip shows the
- * current language code and switches to the other one; the icon button
- * flips between light and dark (the full Light/Dark/System choice stays
- * in the segmented card below on Profile).
+ * The single place for language/theme switching: one-tap buttons in
+ * screen headers. The globe chip shows the current language code and
+ * switches to the other language; the theme button cycles
+ * Light → Dark → System with an icon for the current mode.
  */
 export function HeaderPreferenceButtons() {
-  const { theme, t, language, setLanguage, resolvedTheme, setThemeMode } = usePreferences();
+  const { theme, t, language, setLanguage, themeMode, setThemeMode } = usePreferences();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const nextLanguage: Language = language === "en" ? "ru" : "en";
+  const nextTheme: ThemeMode =
+    THEME_CYCLE[(THEME_CYCLE.indexOf(themeMode) + 1) % THEME_CYCLE.length];
 
   return (
     <View style={styles.headerRow}>
@@ -97,11 +46,11 @@ export function HeaderPreferenceButtons() {
       </AnimatedPressable>
       <AnimatedPressable
         accessibilityRole="button"
-        accessibilityLabel={resolvedTheme === "dark" ? t("preferences.themeLight") : t("preferences.themeDark")}
+        accessibilityLabel={t(THEME_SWITCH_LABELS[nextTheme])}
         style={[styles.quickButton, styles.quickButtonIcon]}
-        onPress={() => setThemeMode(resolvedTheme === "dark" ? "light" : "dark")}
+        onPress={() => setThemeMode(nextTheme)}
       >
-        <Ionicons name={resolvedTheme === "dark" ? "sunny-outline" : "moon-outline"} size={16} color={theme.tint} />
+        <Ionicons name={THEME_ICONS[themeMode] as any} size={16} color={theme.tint} />
       </AnimatedPressable>
     </View>
   );
@@ -109,46 +58,6 @@ export function HeaderPreferenceButtons() {
 
 const createStyles = (theme: Palette) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 14,
-      padding: 16,
-    },
-    label: {
-      fontSize: 13,
-      fontFamily: "Inter_600SemiBold",
-      color: theme.text,
-      marginBottom: 8,
-    },
-    labelSecond: {
-      marginTop: 16,
-    },
-    segmentRow: {
-      flexDirection: "row",
-      gap: 8,
-    },
-    segment: {
-      flex: 1,
-      height: 38,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: 19,
-      backgroundColor: theme.surfaceSecondary,
-      paddingHorizontal: 10,
-    },
-    segmentActive: {
-      backgroundColor: theme.tint,
-    },
-    segmentText: {
-      fontSize: 13,
-      fontFamily: "Inter_500Medium",
-      color: theme.textSecondary,
-    },
-    segmentTextActive: {
-      color: "#fff",
-    },
     headerRow: {
       flexDirection: "row",
       alignItems: "center",

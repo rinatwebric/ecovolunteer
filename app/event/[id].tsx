@@ -21,6 +21,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { Enter } from "@/components/Enter";
+import Animated, { ZoomIn, useReducedMotion } from "react-native-reanimated";
 
 const CATEGORY_ICONS: Record<string, string> = {
   cleanup: "trash-outline",
@@ -44,6 +45,7 @@ const CATEGORY_LABELS: Record<string, TranslationKey> = {
 
 export default function EventDetailScreen() {
   const { theme, t, locale } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -391,14 +393,17 @@ export default function EventDetailScreen() {
                 {isJoined &&
                   reportsByTaskId.has(task.id) &&
                   reportsByTaskId.get(task.id)?.moderationStatus !== "rejected" && (
-                    <View style={styles.reportedBadge}>
+                    <Animated.View
+                      entering={reduceMotion ? undefined : ZoomIn.springify().damping(15)}
+                      style={styles.reportedBadge}
+                    >
                       <Ionicons name="checkmark-circle" size={16} color={theme.success} />
                       <Text style={styles.reportedText}>
                         {reportsByTaskId.get(task.id)?.moderationStatus === "approved"
                           ? t("event.reportApproved")
                           : t("event.reportSent")}
                       </Text>
-                    </View>
+                    </Animated.View>
                   )}
               </View>
             ))}

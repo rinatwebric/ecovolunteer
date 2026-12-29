@@ -22,6 +22,12 @@ import type { TranslationKey } from "@/lib/i18n";
 import { tCurrent } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import Animated, {
+  FadeInUp,
+  FadeOut,
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 const STATUS_LABELS: Record<string, TranslationKey> = {
   pending: "status.pending",
@@ -52,6 +58,7 @@ const formatGeo = (report: any): string | null => {
 
 export default function AdminReportsScreen() {
   const { theme, t, locale } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const STATUS_COLORS: Record<string, string> = {
     pending: theme.pending,
@@ -212,8 +219,14 @@ export default function AdminReportsScreen() {
               </Text>
             </View>
           ) : (
-            reports.map((report: any) => (
-              <View key={report.id} style={styles.reportCard}>
+            reports.map((report: any, index: number) => (
+              <Animated.View
+                key={report.id}
+                entering={reduceMotion ? undefined : FadeInUp.duration(220).delay(Math.min(index, 5) * 50)}
+                exiting={reduceMotion ? undefined : FadeOut.duration(180)}
+                layout={reduceMotion ? undefined : LinearTransition.springify().damping(20)}
+              >
+              <View style={styles.reportCard}>
                 <View style={styles.reportHeader}>
                   <View
                     style={[
@@ -335,6 +348,7 @@ export default function AdminReportsScreen() {
                   </View>
                 )}
               </View>
+              </Animated.View>
             ))
           )}
         </ScrollView>

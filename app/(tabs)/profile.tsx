@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -24,7 +24,14 @@ import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
-import { PreferencesControls, HeaderPreferenceButtons } from "@/components/PreferencesControls";
+import { HeaderPreferenceButtons } from "@/components/PreferencesControls";
+import { Enter } from "@/components/Enter";
+import Animated, {
+  FadeInUp,
+  FadeOut,
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 const STATUS_LABELS: Record<string, TranslationKey> = {
   pending: "status.pending",
@@ -32,8 +39,54 @@ const STATUS_LABELS: Record<string, TranslationKey> = {
   rejected: "status.rejected",
 };
 
+function AnimatedProgressFill({ pct }: { pct: number }) {
+  const { theme } = usePreferences();
+  const fillStyles = useMemo(() => createStyles(theme), [theme]);
+  const reduceMotion = useReducedMotion();
+  const [display, setDisplay] = useState(reduceMotion ? pct : 0);
+  const previousRef = useRef(0);
+
+  // Wall-clock interval (not rAF/Reanimated timing): lands on the final
+  // width even in background tabs where rAF pauses.
+  useEffect(() => {
+    if (reduceMotion) {
+      previousRef.current = pct;
+      setDisplay(pct);
+      return;
+    }
+    const from = previousRef.current;
+    if (from === pct) {
+      setDisplay(pct);
+      return;
+    }
+    const duration = 900;
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(from + (pct - from) * eased);
+      if (t >= 1) {
+        clearInterval(timer);
+        previousRef.current = pct;
+        setDisplay(pct);
+      }
+    }, 16);
+    return () => {
+      clearInterval(timer);
+      previousRef.current = pct;
+    };
+  }, [pct, reduceMotion]);
+
+  return (
+    <View
+      style={[fillStyles.achievementProgressFill, { width: `${display * 100}%` }]}
+    />
+  );
+}
+
 export default function ProfileScreen() {
   const { theme, t, locale } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const STATUS_COLORS: Record<string, string> = {
     pending: theme.pending,
@@ -157,9 +210,6 @@ export default function ProfileScreen() {
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
           <HeaderPreferenceButtons />
-        </View>
-        <View style={styles.guestPreferences}>
-          <PreferencesControls />
         </View>
         <View style={styles.authPrompt}>
           <Ionicons name="person-circle-outline" size={64} color={theme.tabIconDefault} />
@@ -319,11 +369,6 @@ export default function ProfileScreen() {
         )}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("preferences.title")}</Text>
-          <PreferencesControls />
-        </View>
-
-        <View style={styles.section}>
           <View style={styles.achievementsHeader}>
             <Text style={styles.sectionTitle}>{t("profile.achievements")}</Text>
             <View style={styles.achievementsCount}>
@@ -334,12 +379,12 @@ export default function ProfileScreen() {
             </View>
           </View>
           <View style={styles.achievementsList}>
-            {achievements.map((item) => {
+            {achievements.map((item, index) => {
               const progressPct =
                 item.target > 0 ? Math.min(1, item.progress / item.target) : 0;
               return (
+                <Enter key={item.id} delay={Math.min(index, 6) * 55}>
                 <View
-                  key={item.id}
                   style={[
                     styles.achievementCard,
                     item.unlocked && styles.achievementCardUnlocked,
@@ -361,18 +406,14 @@ export default function ProfileScreen() {
                     <Text style={styles.achievementTitle}>{item.title}</Text>
                     <Text style={styles.achievementDesc}>{item.description}</Text>
                     <View style={styles.achievementProgress}>
-                      <View
-                        style={[
-                          styles.achievementProgressFill,
-                          { width: `${progressPct * 100}%` },
-                        ]}
-                      />
+                      <AnimatedProgressFill pct={progressPct} />
                     </View>
                     <Text style={styles.achievementProgressText}>
                       {item.progress}/{item.target}
                     </Text>
                   </View>
                 </View>
+                </Enter>
               );
             })}
           </View>
@@ -392,8 +433,14 @@ export default function ProfileScreen() {
               <Text style={styles.emptyText}>{t("profile.noReportsYet")}</Text>
             </View>
           ) : (
-            reports.map((r: any) => (
-              <View key={r.id} style={styles.reportCard}>
+            reports.map((r: any, index: number) => (
+              <Animated.View
+                key={r.id}
+                entering={reduceMotion ? undefined : FadeInUp.duration(220).delay(Math.min(index, 5) * 50)}
+                exiting={reduceMotion ? undefined : FadeOut.duration(180)}
+                layout={reduceMotion ? undefined : LinearTransition.springify().damping(20)}
+              >
+              <View style={styles.reportCard}>
                 <View style={styles.reportHeader}>
                   <View
                     style={[
@@ -430,6 +477,7 @@ export default function ProfileScreen() {
                   {new Date(r.createdAt).toLocaleDateString(locale)}
                 </Text>
               </View>
+              </Animated.View>
             ))
           )}
         </View>
@@ -474,10 +522,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-  },
-  guestPreferences: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
   },
   authTitle: {
     fontSize: 20,
@@ -675,7 +719,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   achievementCardUnlocked: {
     borderColor: theme.tint,
-    backgroundColor: "#F4FBF8",
+    backgroundColor: theme.tintLight,
   },
   achievementIconWrap: {
     width: 36,

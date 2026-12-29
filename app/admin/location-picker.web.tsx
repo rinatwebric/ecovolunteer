@@ -9,7 +9,7 @@ import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
 import { setPendingLocation } from "@/lib/location-store";
 
-const DEFAULT_CENTER: [number, number] = [42.8746, 74.5698]; // Bishkek center as default
+const DEFAULT_CENTER: [number, number] = [30.2672, -97.7431]; // Austin center as default
 
 let leafletIconsConfigured = false;
 function configureLeafletIcons() {
@@ -126,8 +126,8 @@ export default function LocationPickerWeb() {
             style={mapStyle}
           >
             <TileLayer
-              attribution={theme.scheme === "dark" ? "&copy; OpenStreetMap contributors &copy; CARTO" : "&copy; OpenStreetMap contributors"}
-              url={theme.scheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
+              attribution='&copy; OpenStreetMap contributors'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <MapEvents onClick={(latlng) => {
               setLat(latlng.lat.toFixed(6));
@@ -148,7 +148,7 @@ export default function LocationPickerWeb() {
                 style={styles.input}
                 value={lat}
                 onChangeText={setLat}
-                placeholder="42.8746"
+                placeholder="30.2672"
                 keyboardType="numeric"
               />
             </View>
@@ -158,7 +158,7 @@ export default function LocationPickerWeb() {
                 style={styles.input}
                 value={lng}
                 onChangeText={setLng}
-                placeholder="74.5698"
+                placeholder="-97.7431"
                 keyboardType="numeric"
               />
             </View>

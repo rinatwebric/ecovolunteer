@@ -4,7 +4,6 @@ import {
   Text,
   View,
   FlatList,
-  Pressable,
   ActivityIndicator,
   RefreshControl,
   Platform,
@@ -19,6 +18,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Enter } from "@/components/Enter";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
 const AVATAR_TINTS: [string, string][] = [
   ["#E8F5EE", "#2D9F6F"],
@@ -120,8 +120,9 @@ export default function LeaderboardScreen() {
 
       <View style={styles.periodRow}>
         {PERIODS.map((p) => (
-          <Pressable
+          <AnimatedPressable
             key={p.key}
+            pressedScale={0.92}
             style={[
               styles.periodChip,
               period === p.key && styles.periodChipActive,
@@ -136,7 +137,7 @@ export default function LeaderboardScreen() {
             >
               {t(p.labelKey)}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
 

@@ -285,7 +285,7 @@ export default function MapScreen() {
               popupAnchor: [0, -34]
             });
 
-            const map = L.map('map').setView([55.7558, 37.6173], 11);
+            const map = L.map('map').setView([30.2672, -97.7431], 11);
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
               maxZoom: 19,
               attribution: '&copy; OpenStreetMap contributors'

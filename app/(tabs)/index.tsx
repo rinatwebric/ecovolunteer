@@ -20,6 +20,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { Enter } from "@/components/Enter";
 import { Skeleton } from "@/components/Skeleton";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
 const FILTERS: { key: string; labelKey: TranslationKey }[] = [
   { key: "all", labelKey: "filter.all" },
@@ -65,12 +66,9 @@ function EventCard({ event }: { event: any }) {
   const categoryLabelKey = CATEGORY_LABELS[event.category] || CATEGORY_LABELS.default;
 
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        isPast && styles.cardPast,
-        pressed && styles.cardPressed,
-      ]}
+    <AnimatedPressable
+      style={[styles.card, isPast && styles.cardPast]}
+      pressedScale={0.98}
       onPress={() => router.push(`/event/${event.id}`)}
     >
       <View style={styles.cardIconContainer}>
@@ -106,7 +104,7 @@ function EventCard({ event }: { event: any }) {
       <View style={styles.cardChevron}>
         <Ionicons name="chevron-forward" size={20} color={theme.tabIconDefault} />
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -171,8 +169,9 @@ export default function EventsScreen() {
         contentContainerStyle={styles.filtersRow}
       >
         {FILTERS.map((f) => (
-          <Pressable
+          <AnimatedPressable
             key={f.key}
+            pressedScale={0.92}
             style={[
               styles.filterChip,
               activeFilter === f.key && styles.filterChipActive,
@@ -187,7 +186,7 @@ export default function EventsScreen() {
             >
               {t(f.labelKey)}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </ScrollView>
 
@@ -328,9 +327,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     marginTop: 10,
     borderWidth: 1,
     borderColor: theme.border,
-  },
-  cardPressed: {
-    opacity: 0.7,
   },
   cardIconContainer: {
     width: 48,
