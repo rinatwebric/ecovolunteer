@@ -56,6 +56,11 @@ export default function EventFormScreen() {
   const [category, setCategory] = useState("cleanup");
   const [startDate, setStartDate] = useState<Date>(new Date());
   const [endDate, setEndDate] = useState<Date>(new Date());
+  // Web datetime inputs keep raw text locally: committing only fully
+  // parseable values to a controlled input makes manual typing impossible
+  // (every intermediate invalid string snapped back).
+  const [startText, setStartText] = useState("");
+  const [endText, setEndText] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [address, setAddress] = useState("");
@@ -92,7 +97,7 @@ export default function EventFormScreen() {
       setStartDate(tomorrow);
       setEndDate(tomorrowEnd);
     }
-  }, [existingEvent]);
+  }, [existingEvent, isEditing]);
 
   useFocusEffect(
     useCallback(() => {
@@ -161,6 +166,14 @@ export default function EventFormScreen() {
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   };
 
+  useEffect(() => {
+    setStartText(toInputValue(startDate));
+  }, [startDate]);
+
+  useEffect(() => {
+    setEndText(toInputValue(endDate));
+  }, [endDate]);
+
   const openPicker = (field: "start" | "end") => {
     setActiveField(field);
     setPickerMode("date");
@@ -211,8 +224,15 @@ export default function EventFormScreen() {
       setError("Укажите корректные дату и время");
       return;
     }
+    if (
+      Platform.OS === "web" &&
+      (!parseInputValue(startText) || !parseInputValue(endText))
+    ) {
+      setError("Укажите корректные дату и время в формате ГГГГ-ММ-ДДTЧЧ:мм");
+      return;
+    }
     const now = new Date();
-    if (startAtDate.getTime() < now.getTime()) {
+    if (!isEditing && startAtDate.getTime() < now.getTime()) {
       setError("Дата начала должна быть в будущем");
       return;
     }
@@ -222,7 +242,14 @@ export default function EventFormScreen() {
     }
     const latValue = parseFloat(lat);
     const lngValue = parseFloat(lng);
-    if (!Number.isFinite(latValue) || !Number.isFinite(lngValue)) {
+    if (
+      !Number.isFinite(latValue) ||
+      !Number.isFinite(lngValue) ||
+      latValue < -90 ||
+      latValue > 90 ||
+      lngValue < -180 ||
+      lngValue > 180
+    ) {
       setError("Укажите место: нажмите «Определить» или выберите его «На карте»");
       return;
     }
@@ -248,6 +275,9 @@ export default function EventFormScreen() {
 
       qc.invalidateQueries({ queryKey: ["events"] });
       qc.invalidateQueries({ queryKey: ["events-map"] });
+      if (isEditing) {
+        qc.invalidateQueries({ queryKey: ["event", eventId] });
+      }
       handleGoBack();
     } catch (err: any) {
       setError(err.message || "Не удалось сохранить событие");
@@ -324,6 +354,8 @@ export default function EventFormScreen() {
       try {
         await api.adminDeleteEvent(eventId!);
         qc.invalidateQueries({ queryKey: ["events"] });
+        qc.invalidateQueries({ queryKey: ["events-map"] });
+        qc.invalidateQueries({ queryKey: ["event", eventId] });
         handleGoBack();
       } catch {
         setError("Не удалось удалить событие");
@@ -345,6 +377,8 @@ export default function EventFormScreen() {
             try {
               await api.adminDeleteEvent(eventId!);
               qc.invalidateQueries({ queryKey: ["events"] });
+              qc.invalidateQueries({ queryKey: ["events-map"] });
+              qc.invalidateQueries({ queryKey: ["event", eventId] });
               handleGoBack();
             } catch {
               setError("Не удалось удалить событие");
@@ -431,10 +465,15 @@ export default function EventFormScreen() {
           {Platform.OS === "web" ? (
             <TextInput
               style={styles.input}
-              value={toInputValue(startDate)}
+              value={startText}
               onChangeText={(value) => {
+                setStartText(value);
                 const parsed = parseInputValue(value);
                 if (parsed) setStartDate(parsed);
+              }}
+              onBlur={() => {
+                const parsed = parseInputValue(startText);
+                setStartText(toInputValue(parsed ?? startDate));
               }}
               placeholder="ГГГГ-ММ-ДДTЧЧ:мм"
               placeholderTextColor={Colors.light.textSecondary}
@@ -452,10 +491,15 @@ export default function EventFormScreen() {
           {Platform.OS === "web" ? (
             <TextInput
               style={styles.input}
-              value={toInputValue(endDate)}
+              value={endText}
               onChangeText={(value) => {
+                setEndText(value);
                 const parsed = parseInputValue(value);
                 if (parsed) setEndDate(parsed);
+              }}
+              onBlur={() => {
+                const parsed = parseInputValue(endText);
+                setEndText(toInputValue(parsed ?? endDate));
               }}
               placeholder="ГГГГ-ММ-ДДTЧЧ:мм"
               placeholderTextColor={Colors.light.textSecondary}

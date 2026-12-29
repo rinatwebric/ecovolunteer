@@ -1,9 +1,8 @@
 import "leaflet/dist/leaflet.css";
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View, TextInput, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import * as L from "leaflet";
 import Colors from "@/constants/colors";
@@ -49,12 +48,12 @@ function MapEvents({ onClick }: { onClick: (latlng: L.LatLng) => void }) {
 
 export default function LocationPickerWeb() {
   configureLeafletIcons();
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ lat?: string; lng?: string }>();
   
   const initial = useMemo(() => {
-    const latVal = Number(params.lat);
-    const lngVal = Number(params.lng);
+    // Number("") is 0, which would silently place the map in the ocean.
+    const latVal = params.lat ? Number(params.lat) : NaN;
+    const lngVal = params.lng ? Number(params.lng) : NaN;
     return {
       lat: Number.isFinite(latVal) ? latVal : DEFAULT_CENTER[0],
       lng: Number.isFinite(lngVal) ? lngVal : DEFAULT_CENTER[1],

@@ -9,6 +9,7 @@ import {
   Platform,
   Alert,
   TextInput,
+  Modal,
 } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -30,12 +31,31 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: "Отклонено",
 };
 
+const distanceKm = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+const formatGeo = (report: any): string | null => {
+  if (report.geoLat == null || report.geoLng == null) return null;
+  const base = `Геометка: ${Number(report.geoLat).toFixed(4)}, ${Number(report.geoLng).toFixed(4)}`;
+  if (report.eventLat == null || report.eventLng == null) return base;
+  const km = distanceKm(report.geoLat, report.geoLng, report.eventLat, report.eventLng);
+  return `${base} · до места события ~${km.toFixed(1)} км`;
+};
+
 export default function AdminReportsScreen() {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
 
   const {
     data: reports,
@@ -234,25 +254,37 @@ export default function AdminReportsScreen() {
                   <Text style={styles.reportComment}>{report.comment}</Text>
                 )}
 
+                {report.moderationStatus === "rejected" && report.moderationReason ? (
+                  <Text style={styles.reportReason}>
+                    Причина отклонения: {report.moderationReason}
+                  </Text>
+                ) : null}
+
                 {report.photoUrls && report.photoUrls.length > 0 && (
                   <View style={styles.photosRow}>
                     {report.photoUrls.map((url: string, i: number) => (
-                      <Image
-                        key={i}
-                        source={{
-                          uri: url,
-                        }}
-                        style={styles.reportPhoto}
-                      />
+                      <Pressable key={i} onPress={() => setSelectedPhotoUri(url)}>
+                        <Image
+                          source={{
+                            uri: url,
+                          }}
+                          style={styles.reportPhoto}
+                        />
+                      </Pressable>
                     ))}
                   </View>
                 )}
+
+                {formatGeo(report) ? (
+                  <Text style={styles.reportGeo}>{formatGeo(report)}</Text>
+                ) : null}
 
                 <Text style={styles.reportDate}>
                   {new Date(report.createdAt).toLocaleString("ru-RU")}
                 </Text>
 
-                {report.moderationStatus === "pending" && (
+                {(report.moderationStatus === "pending" ||
+                  report.moderationStatus === "rejected") && (
                   <View style={styles.actionRow}>
                     <Pressable
                       style={styles.approveButton}
@@ -305,6 +337,24 @@ export default function AdminReportsScreen() {
           )}
         </ScrollView>
       )}
+
+      <Modal
+        visible={!!selectedPhotoUri}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedPhotoUri(null)}
+      >
+        <Pressable style={styles.photoModal} onPress={() => setSelectedPhotoUri(null)}>
+          {selectedPhotoUri ? (
+            <Image
+              source={{ uri: selectedPhotoUri }}
+              style={styles.photoModalImage}
+              contentFit="contain"
+            />
+          ) : null}
+          <Text style={styles.photoModalHint}>Нажмите, чтобы закрыть</Text>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -502,6 +552,36 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.light.textSecondary,
     marginTop: 6,
+  },
+  reportGeo: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.textSecondary,
+    marginTop: 6,
+  },
+  reportReason: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.danger,
+    marginTop: 6,
+  },
+  photoModal: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 16,
+    gap: 12,
+  },
+  photoModalImage: {
+    width: "100%",
+    height: "80%",
+    borderRadius: 12,
+  },
+  photoModalHint: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: "#fff",
   },
   actionRow: {
     flexDirection: "row",

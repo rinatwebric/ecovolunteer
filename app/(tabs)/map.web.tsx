@@ -63,7 +63,7 @@ function FitBounds({ points, enabled }: { points: [number, number][]; enabled: b
       return;
     }
 
-    const bounds = L.latLngBounds(points as L.LatLngBoundsExpression);
+    const bounds = L.latLngBounds(points);
     map.fitBounds(bounds, { padding: [32, 32] });
   }, [map, points, enabled]);
 

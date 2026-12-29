@@ -6,7 +6,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   ScrollView,
@@ -16,10 +15,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoMode } from "@/lib/data-mode";
+import { DEMO_ACCOUNTS } from "@/lib/demo/session";
 
 export default function AuthScreen() {
   const insets = useSafeAreaInsets();
-  const { login, register } = useAuth();
+  const { login, register, loginAsDemo } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -27,6 +28,14 @@ export default function AuthScreen() {
   const [city, setCity] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const goBackOrHome = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  };
 
   const handleSubmit = async () => {
     setError("");
@@ -50,9 +59,21 @@ export default function AuthScreen() {
           city.trim() || undefined
         );
       }
-      router.back();
+      goBackOrHome();
     } catch (err: any) {
       setError(err.message || "Что-то пошло не так");
+    }
+    setLoading(false);
+  };
+
+  const handleDemoLogin = async (role: "user" | "admin") => {
+    setError("");
+    setLoading(true);
+    try {
+      await loginAsDemo(role);
+      goBackOrHome();
+    } catch (err: any) {
+      setError(err.message || "Не удалось войти в демо-режим");
     }
     setLoading(false);
   };
@@ -72,7 +93,7 @@ export default function AuthScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable style={styles.closeButton} onPress={() => router.back()}>
+        <Pressable style={styles.closeButton} onPress={goBackOrHome}>
           <Ionicons name="close" size={24} color={Colors.light.text} />
         </Pressable>
 
@@ -162,6 +183,30 @@ export default function AuthScreen() {
               </Text>
             )}
           </Pressable>
+
+          {isDemoMode ? (
+            <View style={styles.demoBox}>
+              <Text style={styles.demoHint}>
+                Демо-режим: данные хранятся локально и сбрасываются при перезагрузке. Вход
+                волонтёра: {DEMO_ACCOUNTS.volunteer.email} / {DEMO_ACCOUNTS.volunteer.password}.
+                Админ: {DEMO_ACCOUNTS.admin.email} / {DEMO_ACCOUNTS.admin.password}.
+              </Text>
+              <Pressable
+                style={[styles.demoButton, loading && styles.submitButtonDisabled]}
+                onPress={() => handleDemoLogin("user")}
+                disabled={loading}
+              >
+                <Text style={styles.demoButtonText}>Войти как демо-волонтёр</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.demoButtonOutline, loading && styles.submitButtonDisabled]}
+                onPress={() => handleDemoLogin("admin")}
+                disabled={loading}
+              >
+                <Text style={styles.demoButtonOutlineText}>Войти как админ</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           <Pressable
             style={styles.switchButton}
@@ -276,6 +321,45 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: "#fff",
     fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+  },
+  demoBox: {
+    gap: 10,
+    marginTop: 8,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.surface,
+  },
+  demoHint: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: Colors.light.textSecondary,
+    fontFamily: "Inter_400Regular",
+  },
+  demoButton: {
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.light.tint,
+  },
+  demoButtonText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
+  demoButtonOutline: {
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.tint,
+    backgroundColor: "transparent",
+  },
+  demoButtonOutlineText: {
+    color: Colors.light.tint,
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
   },
   switchButton: {

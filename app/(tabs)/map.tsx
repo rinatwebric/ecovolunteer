@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -18,21 +18,15 @@ import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
 
 let MapView: any = null;
-let Marker: any = null;
-let UrlTile: any = null;
-let PROVIDER_DEFAULT: any = undefined;
 try {
   const maps = require("react-native-maps");
   MapView = maps.default;
-  Marker = maps.Marker;
-  UrlTile = maps.UrlTile;
-  PROVIDER_DEFAULT = maps.PROVIDER_DEFAULT;
 } catch {}
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
-  const [selectedEventId, setSelectedEventId] = useState<string | number | null>(null);
+  const [, setSelectedEventId] = useState<string | number | null>(null);
   const [userLocation, setUserLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -42,7 +36,6 @@ export default function MapScreen() {
   >("idle");
   const [isLocating, setIsLocating] = useState(false);
   const [hasCenteredOnUser, setHasCenteredOnUser] = useState(false);
-  const [mapReady, setMapReady] = useState(false);
   const mapRef = useRef<any>(null);
   const locationWatch = useRef<Location.LocationSubscription | null>(null);
   const webViewRef = useRef<any>(null);
@@ -53,15 +46,6 @@ export default function MapScreen() {
   });
 
   const topInset = Platform.OS === "web" ? 0 : insets.top;
-
-  const eventPoints = useMemo(() => {
-    return (events || [])
-      .filter((event: any) => Number.isFinite(event.lat) && Number.isFinite(event.lng))
-      .map((event: any) => ({
-        latitude: event.lat,
-        longitude: event.lng,
-      }));
-  }, [events]);
 
   const animateToCoords = (coords: { latitude: number; longitude: number }) => {
     if (!mapRef.current) return;
@@ -202,18 +186,25 @@ export default function MapScreen() {
   }, [hasCenteredOnUser, userLocation]);
 
   useEffect(() => {
-    if (!mapReady || !mapRef.current) return;
-    if (userLocation) {
-      centerOnUser();
-      return;
-    }
-    if (eventPoints.length > 0) {
-      mapRef.current.fitToCoordinates(eventPoints, {
-        edgePadding: { top: 80, right: 80, bottom: 80, left: 80 },
-        animated: true,
-      });
-    }
-  }, [eventPoints, mapReady, userLocation]);
+    if (!webViewRef.current) return;
+    const payload = (events || [])
+      .filter((event: any) => Number.isFinite(event.lat) && Number.isFinite(event.lng))
+      .map((event: any) => ({
+        id: event.id,
+        lat: event.lat,
+        lng: event.lng,
+      }));
+    webViewRef.current.postMessage(
+      JSON.stringify({ type: "setEvents", payload })
+    );
+  }, [events]);
+
+  useEffect(() => {
+    if (!webViewRef.current || !userLocation) return;
+    webViewRef.current.postMessage(
+      JSON.stringify({ type: "setUserLocation", payload: userLocation })
+    );
+  }, [userLocation]);
 
   if (Platform.OS === "web") {
     return (
@@ -330,10 +321,12 @@ export default function MapScreen() {
                   fillColor: '#2563eb',
                   fillOpacity: 1,
                 }).addTo(map);
+                // Center only on the first fix; recentering on every GPS
+                // update fights the user while they pan around the map.
+                map.setView([coords.latitude, coords.longitude], 13, { animate: true });
               } else {
                 userMarker.setLatLng([coords.latitude, coords.longitude]);
               }
-              map.setView([coords.latitude, coords.longitude], 13, { animate: true });
             };
 
             const handleMessage = (event) => {
@@ -353,27 +346,6 @@ export default function MapScreen() {
         </body>
       </html>
     `;
-
-  useEffect(() => {
-    if (!webViewRef.current) return;
-    const payload = (events || [])
-      .filter((event: any) => Number.isFinite(event.lat) && Number.isFinite(event.lng))
-      .map((event: any) => ({
-        id: event.id,
-        lat: event.lat,
-        lng: event.lng,
-      }));
-    webViewRef.current.postMessage(
-      JSON.stringify({ type: "setEvents", payload })
-    );
-  }, [events]);
-
-  useEffect(() => {
-    if (!webViewRef.current || !userLocation) return;
-    webViewRef.current.postMessage(
-      JSON.stringify({ type: "setUserLocation", payload: userLocation })
-    );
-  }, [userLocation]);
 
   return (
     <View style={styles.container}>

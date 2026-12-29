@@ -35,7 +35,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { user, logout, refreshUser } = useAuth();
+  const { user, logout, refreshUser, isLoading: authLoading } = useAuth();
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editCity, setEditCity] = useState("");
@@ -137,6 +137,14 @@ export default function ProfileScreen() {
 
   const topInset = Platform.OS === "web" ? 0 : insets.top;
 
+  if (authLoading) {
+    return (
+      <View style={[styles.container, styles.authLoading, { paddingTop: topInset }]}>
+        <ActivityIndicator size="large" color={Colors.light.tint} />
+      </View>
+    );
+  }
+
   if (!user) {
     return (
       <View style={[styles.container, { paddingTop: topInset }]}>
@@ -179,8 +187,8 @@ export default function ProfileScreen() {
         await api.uploadAvatar(uri);
         await refreshUser();
       }
-    } catch (err) {
-      console.error("Avatar upload error:", err);
+    } catch (err: any) {
+      Alert.alert("Ошибка", err?.message || "Не удалось загрузить фото. Попробуйте ещё раз");
     }
   };
 
@@ -437,6 +445,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
+  },
+  authLoading: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   header: {
     paddingHorizontal: 20,

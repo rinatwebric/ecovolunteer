@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,7 +9,6 @@ import {
   ScrollView,
   Platform,
   Alert,
-  FlatList,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -66,19 +65,28 @@ export default function TaskFormScreen() {
   };
 
   const handleDeleteTask = async (taskId: string) => {
+    const doDelete = async () => {
+      try {
+        await api.adminDeleteTask(taskId);
+        qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
+      } catch (err: any) {
+        Alert.alert("Ошибка", err?.message || "Не удалось удалить задание");
+      }
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm("Удалить задание?")) {
+        await doDelete();
+      }
+      return;
+    }
+
     Alert.alert("Удалить задание", "Вы уверены?", [
       { text: "Отмена", style: "cancel" },
       {
         text: "Удалить",
         style: "destructive",
-        onPress: async () => {
-          try {
-            await api.adminDeleteTask(taskId);
-            qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
-          } catch {
-            Alert.alert("Ошибка", "Не удалось удалить задание");
-          }
-        },
+        onPress: doDelete,
       },
     ]);
   };
