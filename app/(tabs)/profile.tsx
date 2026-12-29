@@ -8,7 +8,6 @@ import {
   ScrollView,
   Platform,
   TextInput,
-  Alert,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -24,6 +23,7 @@ import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { HeaderPreferenceButtons } from "@/components/PreferencesControls";
 import { Enter } from "@/components/Enter";
 import Animated, {
@@ -102,6 +102,8 @@ export default function ProfileScreen() {
   const [editName, setEditName] = useState("");
   const [editCity, setEditCity] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [alertDialog, setAlertDialog] = useState<{ title: string; message: string } | null>(null);
 
   const { data: reports, isLoading: reportsLoading, refetch: refetchReports } = useQuery({
     queryKey: ["my-reports"],
@@ -243,7 +245,7 @@ export default function ProfileScreen() {
         await refreshUser();
       }
     } catch (err: any) {
-      Alert.alert(t("common.error"), err?.message || t("profile.photoLoadError"));
+      setAlertDialog({ title: t("common.error"), message: err?.message || t("profile.photoLoadError") });
     }
   };
 
@@ -254,7 +256,7 @@ export default function ProfileScreen() {
       await refreshUser();
       setEditing(false);
     } catch {
-      Alert.alert(t("common.error"), t("profile.updateError"));
+      setAlertDialog({ title: t("common.error"), message: t("profile.updateError") });
     }
     setSaving(false);
   };
@@ -265,18 +267,7 @@ export default function ProfileScreen() {
     setEditing(true);
   };
 
-  const handleSignOut = () => {
-    if (Platform.OS === "web") {
-      if (window.confirm(`${t("profile.signOutConfirmTitle")} ${t("profile.signOutConfirmMessage")}`)) {
-        logout();
-      }
-      return;
-    }
-    Alert.alert(t("profile.signOutConfirmTitle"), t("profile.signOutConfirmMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: t("profile.signOut"), style: "destructive", onPress: logout },
-    ]);
-  };
+  const handleSignOut = () => setShowSignOutConfirm(true);
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
@@ -509,6 +500,27 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>{t("profile.signOut")}</Text>
         </AnimatedPressable>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={showSignOutConfirm}
+        title={t("profile.signOutConfirmTitle")}
+        message={t("profile.signOutConfirmMessage")}
+        confirmLabel={t("profile.signOut")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        onCancel={() => setShowSignOutConfirm(false)}
+        onConfirm={() => {
+          setShowSignOutConfirm(false);
+          logout();
+        }}
+      />
+      <ConfirmDialog
+        visible={!!alertDialog}
+        title={alertDialog?.title ?? ""}
+        message={alertDialog?.message}
+        confirmLabel={t("common.ok")}
+        onConfirm={() => setAlertDialog(null)}
+      />
     </View>
   );
 }

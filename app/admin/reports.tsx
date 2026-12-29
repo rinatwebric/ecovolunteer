@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
   TextInput,
   Modal,
 } from "react-native";
@@ -22,6 +21,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { tCurrent } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import Animated, {
   FadeInUp,
   FadeOut,
@@ -69,6 +69,7 @@ export default function AdminReportsScreen() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [alertDialog, setAlertDialog] = useState<{ title: string; message: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
 
@@ -97,10 +98,10 @@ export default function AdminReportsScreen() {
       reason?: string;
     }) => api.adminModerateReport(id, approve, reason),
     onError: (err: any) => {
-      Alert.alert(
-        t("common.error"),
-        err?.message || t("reports.updateFailed")
-      );
+      setAlertDialog({
+        title: t("common.error"),
+        message: err?.message || t("reports.updateFailed"),
+      });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-reports"] });
@@ -335,6 +336,13 @@ export default function AdminReportsScreen() {
         </ScrollView>
       )}
 
+      <ConfirmDialog
+        visible={!!alertDialog}
+        title={alertDialog?.title ?? ""}
+        message={alertDialog?.message}
+        confirmLabel={t("common.ok")}
+        onConfirm={() => setAlertDialog(null)}
+      />
       <Modal
         visible={!!selectedPhotoUri}
         transparent

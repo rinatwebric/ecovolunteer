@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
 } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -141,7 +140,7 @@ export default function EventDetailScreen() {
       });
       qc.invalidateQueries({ queryKey: ["event-tasks", id] });
     } catch (err: any) {
-      Alert.alert(t("common.error"), err?.message || t("task.createFailed"));
+      setActionError(err?.message || t("task.createFailed"));
     }
     setCreatingDefaultTask(false);
   };

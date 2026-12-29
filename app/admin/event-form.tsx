@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,6 +20,7 @@ import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
 import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { consumePendingLocation } from "@/lib/location-store";
 
 const CATEGORIES = [
@@ -71,6 +71,7 @@ export default function EventFormScreen() {
   const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [pickerMode, setPickerMode] = useState<"date" | "time">("date");
@@ -350,49 +351,21 @@ export default function EventFormScreen() {
     });
   };
 
-  const handleDelete = async () => {
-    if (Platform.OS === "web") {
-      const confirmDelete = window.confirm(t("form.deleteConfirmMessage"));
-      if (!confirmDelete) return;
-      
-      setDeleting(true);
-      try {
-        await api.adminDeleteEvent(eventId!);
-        qc.invalidateQueries({ queryKey: ["events"] });
-        qc.invalidateQueries({ queryKey: ["events-map"] });
-        qc.invalidateQueries({ queryKey: ["event", eventId] });
-        handleGoBack();
-      } catch {
-        setError(t("form.deleteFailed"));
-      }
-      setDeleting(false);
-      return;
-    }
+  const handleDelete = () => setShowDeleteConfirm(true);
 
-    Alert.alert(
-      t("form.deleteEvent"),
-      t("form.deleteConfirmMessage"),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.delete"),
-          style: "destructive",
-          onPress: async () => {
-            setDeleting(true);
-            try {
-              await api.adminDeleteEvent(eventId!);
-              qc.invalidateQueries({ queryKey: ["events"] });
-              qc.invalidateQueries({ queryKey: ["events-map"] });
-              qc.invalidateQueries({ queryKey: ["event", eventId] });
-              handleGoBack();
-            } catch {
-              setError(t("form.deleteFailed"));
-            }
-            setDeleting(false);
-          },
-        },
-      ]
-    );
+  const doDeleteEvent = async () => {
+    setShowDeleteConfirm(false);
+    setDeleting(true);
+    try {
+      await api.adminDeleteEvent(eventId!);
+      qc.invalidateQueries({ queryKey: ["events"] });
+      qc.invalidateQueries({ queryKey: ["events-map"] });
+      qc.invalidateQueries({ queryKey: ["event", eventId] });
+      handleGoBack();
+    } catch {
+      setError(t("form.deleteFailed"));
+    }
+    setDeleting(false);
   };
 
   const topInset = Platform.OS === "web" ? 0 : insets.top;
@@ -400,6 +373,16 @@ export default function EventFormScreen() {
 
   return (
     <View style={styles.container}>
+      <ConfirmDialog
+        visible={showDeleteConfirm}
+        title={t("form.deleteEvent")}
+        message={t("form.deleteConfirmMessage")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={doDeleteEvent}
+      />
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
           <Ionicons name="arrow-back" size={22} color={theme.text} />
