@@ -7,11 +7,11 @@ import {
   ScrollView,
   Text,
   Modal,
-  useColorScheme,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { usePreferences } from "@/lib/preferences";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -19,16 +19,16 @@ export type ErrorFallbackProps = {
 };
 
 export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { theme: palette, t } = usePreferences();
+  const isDark = palette.scheme === "dark";
   const insets = useSafeAreaInsets();
 
   const theme = {
-    background: isDark ? "#000000" : "#FFFFFF",
-    backgroundSecondary: isDark ? "#1C1C1E" : "#F2F2F7",
-    text: isDark ? "#FFFFFF" : "#000000",
-    textSecondary: isDark ? "rgba(255, 255, 255, 0.7)" : "rgba(0, 0, 0, 0.7)",
-    link: "#007AFF",
+    background: palette.background,
+    backgroundSecondary: palette.surfaceSecondary,
+    text: palette.text,
+    textSecondary: palette.textSecondary,
+    link: palette.tint,
     buttonText: "#FFFFFF",
   };
 
@@ -43,13 +43,11 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
     }
   };
 
-  const formatErrorDetails = (): string => {
-    let details = `Ошибка: ${error.message}\n\n`;
-    if (error.stack) {
-      details += `Стек вызовов:\n${error.stack}`;
-    }
-    return details;
-  };
+  const formatErrorDetails = (): string =>
+    t("errorFallback.detailsText", {
+      message: error.message,
+      stack: error.stack ?? "",
+    });
 
   const monoFont = Platform.select({
     ios: "Menlo",
@@ -62,7 +60,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
       {__DEV__ ? (
         <Pressable
           onPress={() => setIsModalVisible(true)}
-          accessibilityLabel="Показать детали ошибки"
+          accessibilityLabel={t("errorFallback.showDetailsLabel")}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.topButton,
@@ -78,13 +76,9 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
       ) : null}
 
       <View style={styles.content}>
-        <Text style={[styles.title, { color: theme.text }]}>
-          Что-то пошло не так
-        </Text>
+        <Text style={[styles.title, { color: theme.text }]}>{t("common.somethingWrong")}</Text>
 
-        <Text style={[styles.message, { color: theme.textSecondary }]}>
-          Перезапустите приложение, чтобы продолжить.
-        </Text>
+        <Text style={[styles.message, { color: theme.textSecondary }]}>{t("errorFallback.subtitle")}</Text>
 
         <Pressable
           onPress={handleRestart}
@@ -97,9 +91,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
             },
           ]}
         >
-          <Text style={[styles.buttonText, { color: theme.buttonText }]}>
-            Повторить
-          </Text>
+          <Text style={[styles.buttonText, { color: theme.buttonText }]}>{t("common.retry")}</Text>
         </Pressable>
       </View>
 
@@ -127,12 +119,10 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                   },
                 ]}
               >
-                <Text style={[styles.modalTitle, { color: theme.text }]}>
-                  Детали ошибки
-                </Text>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>{t("errorFallback.details")}</Text>
                 <Pressable
                   onPress={() => setIsModalVisible(false)}
-                  accessibilityLabel="Закрыть детали ошибки"
+                  accessibilityLabel={t("errorFallback.hideDetailsLabel")}
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.closeButton,

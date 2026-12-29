@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,7 +13,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
+import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Enter } from "@/components/Enter";
@@ -41,13 +43,15 @@ const initialsOf = (name: string): string =>
     .map((word) => word.charAt(0).toUpperCase())
     .join("");
 
-const PERIODS = [
-  { key: "week", label: "Неделя" },
-  { key: "month", label: "Месяц" },
-  { key: "all", label: "За всё время" },
+const PERIODS: { key: string; labelKey: TranslationKey }[] = [
+  { key: "week", labelKey: "leaderboard.periodWeek" },
+  { key: "month", labelKey: "leaderboard.periodMonth" },
+  { key: "all", labelKey: "leaderboard.periodAll" },
 ];
 
 function LeaderRow({ item, index, isMe }: { item: any; index: number; isMe?: boolean }) {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const rank = index + 1;
   const isTop3 = rank <= 3;
   const medalColors = ["#FFD700", "#C0C0C0", "#CD7F32"];
@@ -78,10 +82,10 @@ function LeaderRow({ item, index, isMe }: { item: any; index: number; isMe?: boo
         <Text style={styles.rowName} numberOfLines={1}>
           {item.name}
         </Text>
-        {isMe ? <Text style={styles.youLabel}>Это вы</Text> : null}
+        {isMe ? <Text style={styles.youLabel}>{t("leaderboard.you")}</Text> : null}
       </View>
       <View style={styles.pointsBadge}>
-        <Ionicons name="star" size={14} color={Colors.light.accent} />
+        <Ionicons name="star" size={14} color={theme.accent} />
         <Text style={styles.pointsText}>{item.points}</Text>
       </View>
     </View>
@@ -89,6 +93,8 @@ function LeaderRow({ item, index, isMe }: { item: any; index: number; isMe?: boo
 }
 
 export default function LeaderboardScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const [period, setPeriod] = useState("all");
   const { user } = useAuth();
@@ -105,15 +111,15 @@ export default function LeaderboardScreen() {
       <View style={styles.header}>
         <View style={styles.logoContainer}>
           <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+            <Ionicons name="leaf" size={20} color={theme.tint} />
           </View>
-          <Text style={styles.logoText}>Эковолонтер</Text>
+          <Text style={styles.logoText}>{t("app.name")}</Text>
         </View>
-        <Text style={styles.headerTitle}>Таблица лидеров</Text>
+        <Text style={styles.headerTitle}>{t("leaderboard.title")}</Text>
         {user && (
           <View style={styles.myPoints}>
-            <Ionicons name="star" size={16} color={Colors.light.accent} />
-            <Text style={styles.myPointsText}>{user.pointsTotal} очков</Text>
+            <Ionicons name="star" size={16} color={theme.accent} />
+            <Text style={styles.myPointsText}>{t("leaderboard.myPoints", { points: user.pointsTotal })}</Text>
           </View>
         )}
       </View>
@@ -134,7 +140,7 @@ export default function LeaderboardScreen() {
                 period === p.key && styles.periodTextActive,
               ]}
             >
-              {p.label}
+              {t(p.labelKey)}
             </Text>
           </Pressable>
         ))}
@@ -142,7 +148,7 @@ export default function LeaderboardScreen() {
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.tint} />
+          <ActivityIndicator size="large" color={theme.tint} />
         </View>
       ) : (
         <FlatList
@@ -159,16 +165,14 @@ export default function LeaderboardScreen() {
             <RefreshControl
               refreshing={isRefetching}
               onRefresh={refetch}
-              tintColor={Colors.light.tint}
+              tintColor={theme.tint}
             />
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="trophy-outline" size={48} color={Colors.light.tabIconDefault} />
-              <Text style={styles.emptyTitle}>Пока нет лидеров</Text>
-              <Text style={styles.emptySubtitle}>
-                Выполняйте задания, чтобы получать очки
-              </Text>
+              <Ionicons name="trophy-outline" size={48} color={theme.tabIconDefault} />
+              <Text style={styles.emptyTitle}>{t("leaderboard.emptyTitle")}</Text>
+              <Text style={styles.emptySubtitle}>{t("leaderboard.emptySubtitle")}</Text>
             </View>
           }
         />
@@ -177,10 +181,10 @@ export default function LeaderboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   header: {
     paddingHorizontal: 20,
@@ -196,27 +200,27 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
   },
   logoText: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 6,
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   myPoints: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.light.warningLight,
+    backgroundColor: theme.warningLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -225,7 +229,7 @@ const styles = StyleSheet.create({
   myPointsText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.warning,
+    color: theme.warning,
   },
   periodRow: {
     flexDirection: "row",
@@ -238,19 +242,19 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     alignItems: "center",
   },
   periodChipActive: {
-    backgroundColor: Colors.light.tint,
-    borderColor: Colors.light.tint,
+    backgroundColor: theme.tint,
+    borderColor: theme.tint,
   },
   periodText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   periodTextActive: {
     color: "#fff",
@@ -262,24 +266,24 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   rowTop3: {
-    borderColor: Colors.light.tintLight,
+    borderColor: theme.tintLight,
   },
   rowMe: {
-    borderColor: Colors.light.tint,
+    borderColor: theme.tint,
     borderWidth: 1.5,
   },
   youLabel: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 1,
   },
   avatar: {
@@ -296,7 +300,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -304,7 +308,7 @@ const styles = StyleSheet.create({
   rankText: {
     fontSize: 13,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   rankTextTop3: {
     color: "#fff",
@@ -313,7 +317,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -325,13 +329,13 @@ const styles = StyleSheet.create({
   rowName: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   pointsBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.light.warningLight,
+    backgroundColor: theme.warningLight,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -339,7 +343,7 @@ const styles = StyleSheet.create({
   pointsText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.warning,
+    color: theme.warning,
   },
   center: {
     flex: 1,
@@ -355,11 +359,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
 });

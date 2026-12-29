@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -9,30 +9,33 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
 import { AuthProvider } from "@/lib/auth-context";
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { PreferencesProvider, usePreferences } from "@/lib/preferences";
 
 SplashScreen.preventAutoHideAsync();
 
-const frameStyles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   outer: {
     flex: 1,
     alignItems: "center",
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
   },
   frame: {
     flex: 1,
     width: "100%",
     maxWidth: 480,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
 });
 
 function RootLayoutNav() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   return (
-    <View style={frameStyles.outer}>
-      <View style={frameStyles.frame}>
+    <View style={styles.outer}>
+      <View style={styles.frame}>
         <Stack
-          screenOptions={{ headerBackTitle: "Назад", animation: "slide_from_right" }}
+          screenOptions={{ headerBackTitle: t("common.back"), animation: "slide_from_right" }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: "none" }} />
           <Stack.Screen
@@ -65,16 +68,18 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <GestureHandlerRootView>
-            <KeyboardProvider>
-              <RootLayoutNav />
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-        </AuthProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <PreferencesProvider>
+        <ErrorBoundary>
+          <AuthProvider>
+            <GestureHandlerRootView>
+              <KeyboardProvider>
+                <RootLayoutNav />
+              </KeyboardProvider>
+            </GestureHandlerRootView>
+          </AuthProvider>
+        </ErrorBoundary>
+      </PreferencesProvider>
+    </QueryClientProvider>
   );
 }

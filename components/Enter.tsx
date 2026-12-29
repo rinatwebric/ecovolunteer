@@ -20,7 +20,7 @@ export function Enter({
   return (
     <Animated.View
       entering={reduceMotion ? undefined : FadeInUp.duration(260).delay(delay)}
-      style={style}
+      style={[{ width: "100%", maxWidth: "100%", minWidth: 0 }, style]}
     >
       {children}
     </Animated.View>

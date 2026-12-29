@@ -1,15 +1,19 @@
+import { useMemo } from "react";
 import { Stack, router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { useAuth } from "@/lib/auth-context";
 
 export default function AdminLayout() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
+        <ActivityIndicator size="large" color={theme.tint} />
       </View>
     );
   }
@@ -17,14 +21,14 @@ export default function AdminLayout() {
   if (!user?.isAdmin) {
     return (
       <View style={styles.center}>
-        <Text style={styles.title}>Доступ только для администраторов</Text>
+        <Text style={styles.title}>{t("admin.accessDeniedTitle")}</Text>
         <Text style={styles.subtitle}>
           {user
-            ? "У этого аккаунта нет прав администратора."
-            : "Войдите аккаунтом администратора, чтобы открыть этот раздел."}
+            ? t("admin.accessDeniedNoRights")
+            : t("admin.accessDeniedSignIn")}
         </Text>
         <Pressable style={styles.button} onPress={() => router.replace("/")}>
-          <Text style={styles.buttonText}>На главную</Text>
+          <Text style={styles.buttonText}>{t("common.home")}</Text>
         </Pressable>
       </View>
     );
@@ -41,25 +45,25 @@ export default function AdminLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
     gap: 10,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   title: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     textAlign: "center",
   },
   button: {
@@ -67,7 +71,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   buttonText: {
     color: "#fff",

@@ -18,8 +18,12 @@ npm install
 npm start
 ```
 
-On the login screen use **"Войти как демо-волонтёр"** or **"Войти как админ"**
+On the login screen use **"Sign in as demo volunteer"** or **"Sign in as admin"**
 to see the volunteer and admin flows immediately. Demo data resets on reload.
+The demo dataset is US-based (Austin, TX). The UI ships in **English and
+Russian** with **light / dark / system** themes — switch them under
+Profile → Preferences (also available on the login screen); the choice is
+saved on the device and demo content follows the language.
 
 ```bash
 npm test        # demo data-layer smoke checks
@@ -66,12 +70,14 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover
 | State | React Query (server cache) + React Context (auth) |
 | Backend | Supabase Auth, Postgres, Storage, RLS (optional mode) |
 | Data modes | Demo in-memory seed (default) ⇄ Supabase via `EXPO_PUBLIC_DATA_MODE` |
+| Languages & themes | English / Russian UI · light / dark / system (Profile → Preferences) |
 | Maps | Leaflet (web) + WebView/OSM (mobile) |
 | Build | EAS Build (Android APK) |
 
 ## Что реализовано
 
 - Два режима данных: демо (по умолчанию, всё локально в приложении) и настоящий Supabase.
+- Интерфейс на английском и русском, светлая/тёмная/системная тема (Профиль → Настройки).
 - Регистрация и вход (Supabase Auth в бэкенд-режиме; демо-аккаунты волонтёра и админа в демо-режиме).
 - Профиль: имя, город, аватар, очки (total / week / month).
 - Роли: пользователь и админ (`profiles.is_admin`).

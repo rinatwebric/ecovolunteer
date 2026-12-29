@@ -7,7 +7,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 
 /** Pulsing placeholder block for loading states (static under reduced motion). */
 export function Skeleton({
@@ -21,6 +21,7 @@ export function Skeleton({
   borderRadius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { theme } = usePreferences();
   const reduceMotion = useReducedMotion();
   const opacity = useSharedValue(1);
 
@@ -41,7 +42,7 @@ export function Skeleton({
           width,
           height,
           borderRadius,
-          backgroundColor: Colors.light.surfaceSecondary,
+          backgroundColor: theme.surfaceSecondary,
         },
         animatedStyle,
         style,

@@ -5,7 +5,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import * as L from "leaflet";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { setPendingLocation } from "@/lib/location-store";
 
 const DEFAULT_CENTER: [number, number] = [42.8746, 74.5698]; // Bishkek center as default
@@ -47,6 +48,8 @@ function MapEvents({ onClick }: { onClick: (latlng: L.LatLng) => void }) {
 }
 
 export default function LocationPickerWeb() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   configureLeafletIcons();
   const params = useLocalSearchParams<{ lat?: string; lng?: string }>();
   
@@ -106,11 +109,11 @@ export default function LocationPickerWeb() {
 
       <View style={styles.topBar}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Выбор места</Text>
+        <Text style={styles.topBarTitle}>{t("picker.title")}</Text>
         <Pressable style={styles.confirmButton} onPress={handleConfirm}>
-          <Text style={styles.confirmText}>Готово</Text>
+          <Text style={styles.confirmText}>{t("common.done")}</Text>
         </Pressable>
       </View>
 
@@ -123,8 +126,8 @@ export default function LocationPickerWeb() {
             style={mapStyle}
           >
             <TileLayer
-              attribution='&copy; OpenStreetMap contributors'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution={theme.scheme === "dark" ? "&copy; OpenStreetMap contributors &copy; CARTO" : "&copy; OpenStreetMap contributors"}
+              url={theme.scheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
             />
             <MapEvents onClick={(latlng) => {
               setLat(latlng.lat.toFixed(6));
@@ -137,10 +140,10 @@ export default function LocationPickerWeb() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.instructions}>Кликните на карту, чтобы выбрать координаты, или введите их вручную:</Text>
+          <Text style={styles.instructions}>{t("picker.instructions")}</Text>
           <View style={styles.rowFields}>
             <View style={styles.field}>
-              <Text style={styles.label}>Широта</Text>
+              <Text style={styles.label}>{t("picker.latitude")}</Text>
               <TextInput
                 style={styles.input}
                 value={lat}
@@ -150,7 +153,7 @@ export default function LocationPickerWeb() {
               />
             </View>
             <View style={styles.field}>
-              <Text style={styles.label}>Долгота</Text>
+              <Text style={styles.label}>{t("picker.longitude")}</Text>
               <TextInput
                 style={styles.input}
                 value={lng}
@@ -166,19 +169,19 @@ export default function LocationPickerWeb() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -190,14 +193,14 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   confirmButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   confirmText: {
     color: "#fff",
@@ -216,16 +219,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   card: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   instructions: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 12,
   },
   rowFields: {
@@ -238,18 +241,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
 });

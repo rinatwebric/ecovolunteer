@@ -17,25 +17,29 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
+import type { TranslationKey } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { PreferencesControls } from "@/components/PreferencesControls";
 
-const STATUS_COLORS: Record<string, string> = {
-  pending: Colors.light.pending,
-  approved: Colors.light.approved,
-  rejected: Colors.light.rejected,
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: "На проверке",
-  approved: "Одобрено",
-  rejected: "Отклонено",
+const STATUS_LABELS: Record<string, TranslationKey> = {
+  pending: "status.pending",
+  approved: "status.approved",
+  rejected: "status.rejected",
 };
 
 export default function ProfileScreen() {
+  const { theme, t, locale } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const STATUS_COLORS: Record<string, string> = {
+    pending: theme.pending,
+    approved: theme.approved,
+    rejected: theme.rejected,
+  };
   const insets = useSafeAreaInsets();
   const { user, logout, refreshUser, isLoading: authLoading } = useAuth();
   const [editing, setEditing] = useState(false);
@@ -72,56 +76,56 @@ export default function ProfileScreen() {
     const list = [
       {
         id: "first_report",
-        title: "Первый отчёт",
-        description: "Отправьте первый отчёт",
+        title: t("achievement.firstReport.title"),
+        description: t("achievement.firstReport.description"),
         icon: "document-text-outline",
         value: reportCount,
         target: 1,
       },
       {
         id: "first_approval",
-        title: "Проверенный волонтёр",
-        description: "Получите первый одобренный отчёт",
+        title: t("achievement.verifiedVolunteer.title"),
+        description: t("achievement.verifiedVolunteer.description"),
         icon: "checkmark-circle-outline",
         value: approvedCount,
         target: 1,
       },
       {
         id: "five_approvals",
-        title: "Участник",
-        description: "Получите 5 одобренных отчётов",
+        title: t("achievement.participant.title"),
+        description: t("achievement.participant.description"),
         icon: "leaf-outline",
         value: approvedCount,
         target: 5,
       },
       {
         id: "ten_approvals",
-        title: "Эко-герой",
-        description: "Получите 10 одобренных отчётов",
+        title: t("achievement.ecoHero.title"),
+        description: t("achievement.ecoHero.description"),
         icon: "sparkles-outline",
         value: approvedCount,
         target: 10,
       },
       {
         id: "100_points",
-        title: "Сборщик баллов",
-        description: "Наберите 100 баллов",
+        title: t("achievement.pointsCollector.title"),
+        description: t("achievement.pointsCollector.description"),
         icon: "star-outline",
         value: pointsTotal,
         target: 100,
       },
       {
         id: "500_points",
-        title: "Создатель перемен",
-        description: "Наберите 500 баллов",
+        title: t("achievement.changemaker.title"),
+        description: t("achievement.changemaker.description"),
         icon: "trophy-outline",
         value: pointsTotal,
         target: 500,
       },
       {
         id: "1000_points",
-        title: "Зелёная легенда",
-        description: "Наберите 1000 баллов",
+        title: t("achievement.greenLegend.title"),
+        description: t("achievement.greenLegend.description"),
         icon: "medal-outline",
         value: pointsTotal,
         target: 1000,
@@ -133,7 +137,7 @@ export default function ProfileScreen() {
       progress: Math.min(item.value, item.target),
       unlocked: item.value >= item.target,
     }));
-  }, [reports, user]);
+  }, [reports, user, t]);
 
   const unlockedCount = achievements.filter((item) => item.unlocked).length;
 
@@ -142,7 +146,7 @@ export default function ProfileScreen() {
   if (authLoading) {
     return (
       <View style={[styles.container, styles.authLoading, { paddingTop: topInset }]}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
+        <ActivityIndicator size="large" color={theme.tint} />
       </View>
     );
   }
@@ -153,24 +157,25 @@ export default function ProfileScreen() {
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <View style={styles.logoCircle}>
-              <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+              <Ionicons name="leaf" size={20} color={theme.tint} />
             </View>
-            <Text style={styles.logoText}>Эковолонтер</Text>
+            <Text style={styles.logoText}>{t("app.name")}</Text>
           </View>
-          <Text style={styles.headerTitle}>Профиль</Text>
+          <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
         </View>
         <View style={styles.authPrompt}>
-          <Ionicons name="person-circle-outline" size={64} color={Colors.light.tabIconDefault} />
-          <Text style={styles.authTitle}>Войдите, чтобы продолжить</Text>
-          <Text style={styles.authSubtitle}>
-            Отслеживайте свой прогресс эковолонтёра
-          </Text>
+          <Ionicons name="person-circle-outline" size={64} color={theme.tabIconDefault} />
+          <Text style={styles.authTitle}>{t("profile.signInTitle")}</Text>
+          <Text style={styles.authSubtitle}>{t("profile.signInSubtitle")}</Text>
           <Pressable
             style={styles.authButton}
             onPress={() => router.push("/auth")}
           >
-            <Text style={styles.authButtonText}>Войти</Text>
+            <Text style={styles.authButtonText}>{t("common.signIn")}</Text>
           </Pressable>
+        </View>
+        <View style={styles.guestPreferences}>
+          <PreferencesControls />
         </View>
       </View>
     );
@@ -190,7 +195,7 @@ export default function ProfileScreen() {
         await refreshUser();
       }
     } catch (err: any) {
-      Alert.alert("Ошибка", err?.message || "Не удалось загрузить фото. Попробуйте ещё раз");
+      Alert.alert(t("common.error"), err?.message || t("profile.photoLoadError"));
     }
   };
 
@@ -201,7 +206,7 @@ export default function ProfileScreen() {
       await refreshUser();
       setEditing(false);
     } catch {
-      Alert.alert("Ошибка", "Не удалось обновить профиль");
+      Alert.alert(t("common.error"), t("profile.updateError"));
     }
     setSaving(false);
   };
@@ -217,11 +222,11 @@ export default function ProfileScreen() {
       <View style={styles.header}>
         <View style={styles.logoContainer}>
           <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+            <Ionicons name="leaf" size={20} color={theme.tint} />
           </View>
-          <Text style={styles.logoText}>Эковолонтер</Text>
+          <Text style={styles.logoText}>{t("app.name")}</Text>
         </View>
-        <Text style={styles.headerTitle}>Профиль</Text>
+        <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
       </View>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -233,7 +238,7 @@ export default function ProfileScreen() {
               <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
             ) : (
               <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person" size={36} color={Colors.light.textSecondary} />
+                <Ionicons name="person" size={36} color={theme.textSecondary} />
               </View>
             )}
             <View style={styles.avatarEditBadge}>
@@ -247,22 +252,22 @@ export default function ProfileScreen() {
                 style={styles.editInput}
                 value={editName}
                 onChangeText={setEditName}
-                placeholder="Имя"
-                placeholderTextColor={Colors.light.textSecondary}
+                placeholder={t("profile.namePlaceholder")}
+                placeholderTextColor={theme.textSecondary}
               />
               <TextInput
                 style={styles.editInput}
                 value={editCity}
                 onChangeText={setEditCity}
-                placeholder="Город"
-                placeholderTextColor={Colors.light.textSecondary}
+                placeholder={t("profile.cityPlaceholder")}
+                placeholderTextColor={theme.textSecondary}
               />
               <View style={styles.editActions}>
                 <Pressable
                   style={styles.editCancelButton}
                   onPress={() => setEditing(false)}
                 >
-                  <Ionicons name="close" size={20} color={Colors.light.textSecondary} />
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
                 </Pressable>
                 <Pressable
                   style={styles.editSaveButton}
@@ -282,13 +287,13 @@ export default function ProfileScreen() {
               <Text style={styles.profileName}>{user.name}</Text>
               {user.city && (
                 <View style={styles.locationRow}>
-                  <Ionicons name="location-outline" size={14} color={Colors.light.textSecondary} />
+                  <Ionicons name="location-outline" size={14} color={theme.textSecondary} />
                   <Text style={styles.profileCity}>{user.city}</Text>
                 </View>
               )}
               <Pressable style={styles.editProfileButton} onPress={startEditing}>
-                <Ionicons name="create-outline" size={16} color={Colors.light.tint} />
-                <Text style={styles.editProfileText}>Редактировать профиль</Text>
+                <Ionicons name="create-outline" size={16} color={theme.tint} />
+                <Text style={styles.editProfileText}>{t("profile.editProfile")}</Text>
               </Pressable>
             </>
           )}
@@ -296,19 +301,19 @@ export default function ProfileScreen() {
 
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Ionicons name="star" size={20} color={Colors.light.accent} />
+            <Ionicons name="star" size={20} color={theme.accent} />
             <AnimatedNumber value={user.pointsTotal} style={styles.statValue} />
-            <Text style={styles.statLabel}>Всего</Text>
+            <Text style={styles.statLabel}>{t("profile.total")}</Text>
           </View>
           <View style={styles.statCard}>
-            <Ionicons name="calendar" size={20} color={Colors.light.tint} />
+            <Ionicons name="calendar" size={20} color={theme.tint} />
             <AnimatedNumber value={user.pointsWeek} style={styles.statValue} />
-            <Text style={styles.statLabel}>На этой неделе</Text>
+            <Text style={styles.statLabel}>{t("profile.thisWeek")}</Text>
           </View>
           <View style={styles.statCard}>
-            <Ionicons name="trending-up" size={20} color={Colors.light.success} />
+            <Ionicons name="trending-up" size={20} color={theme.success} />
             <AnimatedNumber value={user.pointsMonth} style={styles.statValue} />
-            <Text style={styles.statLabel}>В этом месяце</Text>
+            <Text style={styles.statLabel}>{t("profile.thisMonth")}</Text>
           </View>
         </View>
 
@@ -318,16 +323,21 @@ export default function ProfileScreen() {
             onPress={() => router.push("/admin")}
           >
             <Ionicons name="shield-checkmark" size={20} color="#fff" />
-            <Text style={styles.adminButtonText}>Админ-панель</Text>
+            <Text style={styles.adminButtonText}>{t("profile.adminPanel")}</Text>
             <Ionicons name="chevron-forward" size={18} color="#fff" />
           </AnimatedPressable>
         )}
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("preferences.title")}</Text>
+          <PreferencesControls />
+        </View>
+
+        <View style={styles.section}>
           <View style={styles.achievementsHeader}>
-            <Text style={styles.sectionTitle}>Достижения</Text>
+            <Text style={styles.sectionTitle}>{t("profile.achievements")}</Text>
             <View style={styles.achievementsCount}>
-              <Ionicons name="ribbon-outline" size={14} color={Colors.light.textSecondary} />
+              <Ionicons name="ribbon-outline" size={14} color={theme.textSecondary} />
               <Text style={styles.achievementsCountText}>
                 {unlockedCount}/{achievements.length}
               </Text>
@@ -354,7 +364,7 @@ export default function ProfileScreen() {
                     <Ionicons
                       name={item.icon as any}
                       size={18}
-                      color={item.unlocked ? "#fff" : Colors.light.textSecondary}
+                      color={item.unlocked ? "#fff" : theme.textSecondary}
                     />
                   </View>
                   <View style={styles.achievementBody}>
@@ -379,17 +389,17 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Мои отчёты</Text>
+          <Text style={styles.sectionTitle}>{t("profile.myReports")}</Text>
           {reportsLoading ? (
             <ActivityIndicator
               size="small"
-              color={Colors.light.tint}
+              color={theme.tint}
               style={{ marginTop: 20 }}
             />
           ) : !reports || reports.length === 0 ? (
             <View style={styles.emptyReports}>
-              <Ionicons name="document-text-outline" size={36} color={Colors.light.tabIconDefault} />
-              <Text style={styles.emptyText}>Отчётов пока нет</Text>
+              <Ionicons name="document-text-outline" size={36} color={theme.tabIconDefault} />
+              <Text style={styles.emptyText}>{t("profile.noReportsYet")}</Text>
             </View>
           ) : (
             reports.map((r: any) => (
@@ -400,16 +410,16 @@ export default function ProfileScreen() {
                       styles.statusDot,
                       {
                         backgroundColor:
-                          STATUS_COLORS[r.moderationStatus] || Colors.light.textSecondary,
+                          STATUS_COLORS[r.moderationStatus] || theme.textSecondary,
                       },
                     ]}
                   />
                   <Text style={styles.reportStatus}>
-                    {STATUS_LABELS[r.moderationStatus] || r.moderationStatus}
+                    {t((STATUS_LABELS[r.moderationStatus] || "status.pending") as TranslationKey)}
                   </Text>
                   {r.pointsAwarded != null && r.pointsAwarded > 0 && (
                     <View style={styles.reportPoints}>
-                      <Ionicons name="star" size={12} color={Colors.light.accent} />
+                      <Ionicons name="star" size={12} color={theme.accent} />
                       <Text style={styles.reportPointsText}>+{r.pointsAwarded}</Text>
                     </View>
                   )}
@@ -423,11 +433,11 @@ export default function ProfileScreen() {
                 ) : null}
                 {r.moderationReason ? (
                   <Text style={styles.reportReason}>
-                    Причина: {r.moderationReason}
+                    {t("profile.reason", { reason: r.moderationReason })}
                   </Text>
                 ) : null}
                 <Text style={styles.reportDate}>
-                  {new Date(r.createdAt).toLocaleDateString("ru-RU")}
+                  {new Date(r.createdAt).toLocaleDateString(locale)}
                 </Text>
               </View>
             ))
@@ -435,18 +445,18 @@ export default function ProfileScreen() {
         </View>
 
         <Pressable style={styles.logoutButton} onPress={logout}>
-          <Ionicons name="log-out-outline" size={18} color={Colors.light.danger} />
-          <Text style={styles.logoutText}>Выйти</Text>
+          <Ionicons name="log-out-outline" size={18} color={theme.danger} />
+          <Text style={styles.logoutText}>{t("profile.signOut")}</Text>
         </Pressable>
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   authLoading: {
     alignItems: "center",
@@ -461,7 +471,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   logoContainer: {
@@ -472,14 +482,14 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
   },
   logoText: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 6,
   },
   scrollContent: {
@@ -492,20 +502,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
+  guestPreferences: {
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
   authTitle: {
     fontSize: 20,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginTop: 8,
   },
   authSubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   authButton: {
     marginTop: 16,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 10,
@@ -532,7 +546,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -543,7 +557,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
@@ -552,7 +566,7 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     marginTop: 12,
   },
   locationRow: {
@@ -564,7 +578,7 @@ const styles = StyleSheet.create({
   profileCity: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   editProfileButton: {
     flexDirection: "row",
@@ -575,7 +589,7 @@ const styles = StyleSheet.create({
   editProfileText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.tint,
+    color: theme.tint,
   },
   editForm: {
     width: "100%",
@@ -583,15 +597,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   editInput: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   editActions: {
     flexDirection: "row",
@@ -602,7 +616,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -610,7 +624,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -621,28 +635,28 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 12,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     gap: 4,
   },
   statValue: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   statLabel: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   adminButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
@@ -663,7 +677,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -671,7 +685,7 @@ const styles = StyleSheet.create({
   achievementsCountText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   achievementsList: {
     gap: 10,
@@ -680,26 +694,26 @@ const styles = StyleSheet.create({
   achievementCard: {
     flexDirection: "row",
     gap: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   achievementCardUnlocked: {
-    borderColor: Colors.light.tint,
+    borderColor: theme.tint,
     backgroundColor: "#F4FBF8",
   },
   achievementIconWrap: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
   achievementIconWrapUnlocked: {
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   achievementBody: {
     flex: 1,
@@ -707,29 +721,29 @@ const styles = StyleSheet.create({
   achievementTitle: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   achievementDesc: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 2,
   },
   achievementProgress: {
     height: 6,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     borderRadius: 999,
     overflow: "hidden",
     marginTop: 8,
   },
   achievementProgressFill: {
     height: "100%",
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   achievementProgressText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 4,
   },
   section: {
@@ -738,7 +752,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 8,
   },
   emptyReports: {
@@ -749,15 +763,15 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   reportCard: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   reportHeader: {
     flexDirection: "row",
@@ -773,7 +787,7 @@ const styles = StyleSheet.create({
   reportStatus: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     flex: 1,
   },
   reportPoints: {
@@ -784,35 +798,35 @@ const styles = StyleSheet.create({
   reportPointsText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.accent,
+    color: theme.accent,
   },
   reportEventTitle: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   reportTaskTitle: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 2,
   },
   reportComment: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
     marginTop: 4,
   },
   reportReason: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.danger,
+    color: theme.danger,
     marginTop: 4,
   },
   reportDate: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 4,
   },
   logoutButton: {
@@ -826,6 +840,6 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -14,10 +14,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { api } from "@/lib/api";
 
 export default function TaskFormScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { eventId, eventTitle } = useLocalSearchParams<{
     eventId: string;
     eventTitle?: string;
@@ -38,12 +41,12 @@ export default function TaskFormScreen() {
 
   const handleCreateTask = async () => {
     if (!title.trim() || !description.trim()) {
-      Alert.alert("Ошибка", "Пожалуйста, заполните все поля");
+      Alert.alert(t("common.error"), t("task.fillAllFields"));
       return;
     }
     const pts = parseInt(points);
     if (isNaN(pts) || pts <= 0) {
-      Alert.alert("Ошибка", "Баллы должны быть положительным числом");
+      Alert.alert(t("common.error"), t("task.pointsPositive"));
       return;
     }
     setSaving(true);
@@ -59,7 +62,7 @@ export default function TaskFormScreen() {
       setPoints("10");
       qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
     } catch (err: any) {
-      Alert.alert("Ошибка", err.message || "Не удалось создать задание");
+      Alert.alert(t("common.error"), err.message || t("task.createFailed"));
     }
     setSaving(false);
   };
@@ -70,21 +73,21 @@ export default function TaskFormScreen() {
         await api.adminDeleteTask(taskId);
         qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
       } catch (err: any) {
-        Alert.alert("Ошибка", err?.message || "Не удалось удалить задание");
+        Alert.alert(t("common.error"), err?.message || t("task.deleteFailed"));
       }
     };
 
     if (Platform.OS === "web") {
-      if (window.confirm("Удалить задание?")) {
+      if (window.confirm(t("task.deleteConfirmTitle"))) {
         await doDelete();
       }
       return;
     }
 
-    Alert.alert("Удалить задание", "Вы уверены?", [
-      { text: "Отмена", style: "cancel" },
+    Alert.alert(t("task.deleteConfirmTitle"), t("task.deleteConfirmMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "Удалить",
+        text: t("common.delete"),
         style: "destructive",
         onPress: doDelete,
       },
@@ -106,10 +109,10 @@ export default function TaskFormScreen() {
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
         <Text style={styles.topBarTitle} numberOfLines={1}>
-          Задания: {eventTitle || "Событие"}
+          {t("task.tasksFor", { title: eventTitle || t("task.eventFallback") })}
         </Text>
         <View style={{ width: 40 }} />
       </View>
@@ -122,40 +125,40 @@ export default function TaskFormScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Добавить задание</Text>
+          <Text style={styles.formTitle}>{t("task.addTitle")}</Text>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Название</Text>
+            <Text style={styles.label}>{t("common.name")}</Text>
             <TextInput
               style={styles.input}
               value={title}
               onChangeText={setTitle}
-              placeholder="Название задания"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholder={t("task.namePlaceholder")}
+              placeholderTextColor={theme.textSecondary}
             />
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Описание</Text>
+            <Text style={styles.label}>{t("common.description")}</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Описание задания"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholder={t("task.descriptionPlaceholder")}
+              placeholderTextColor={theme.textSecondary}
               multiline
               textAlignVertical="top"
             />
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Баллы</Text>
+            <Text style={styles.label}>{t("task.pointsLabel")}</Text>
             <TextInput
               style={styles.input}
               value={points}
               onChangeText={setPoints}
               placeholder="10"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholderTextColor={theme.textSecondary}
               keyboardType="number-pad"
             />
           </View>
@@ -170,23 +173,23 @@ export default function TaskFormScreen() {
             ) : (
               <>
               <Ionicons name="add" size={18} color="#fff" />
-              <Text style={styles.addButtonText}>Добавить</Text>
+              <Text style={styles.addButtonText}>{t("task.add")}</Text>
             </>
           )}
         </Pressable>
       </View>
 
-      <Text style={styles.sectionTitle}>Список заданий</Text>
+      <Text style={styles.sectionTitle}>{t("task.listTitle")}</Text>
       {isLoading ? (
         <ActivityIndicator
           size="small"
-          color={Colors.light.tint}
+          color={theme.tint}
           style={{ marginTop: 20 }}
         />
       ) : !existingTasks || existingTasks.length === 0 ? (
         <View style={styles.emptyState}>
-          <Ionicons name="list-outline" size={36} color={Colors.light.tabIconDefault} />
-          <Text style={styles.emptyText}>Заданий пока нет</Text>
+          <Ionicons name="list-outline" size={36} color={theme.tabIconDefault} />
+          <Text style={styles.emptyText}>{t("task.noTasksYet")}</Text>
         </View>
       ) : (
         existingTasks.map((task: any) => (
@@ -197,15 +200,15 @@ export default function TaskFormScreen() {
                   {task.description}
                 </Text>
               <View style={styles.taskPointsBadge}>
-                <Ionicons name="star" size={12} color={Colors.light.accent} />
-                <Text style={styles.taskPointsText}>{task.points} баллов</Text>
+                <Ionicons name="star" size={12} color={theme.accent} />
+                <Text style={styles.taskPointsText}>{t("common.points", { points: task.points })}</Text>
               </View>
             </View>
               <Pressable
                 style={styles.deleteTaskButton}
                 onPress={() => handleDeleteTask(task.id)}
               >
-                <Ionicons name="trash-outline" size={18} color={Colors.light.danger} />
+                <Ionicons name="trash-outline" size={18} color={theme.danger} />
               </Pressable>
             </View>
           ))
@@ -215,19 +218,19 @@ export default function TaskFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -239,7 +242,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   content: {
@@ -247,17 +250,17 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   formCard: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     marginBottom: 20,
   },
   formTitle: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 12,
   },
   field: {
@@ -266,19 +269,19 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   textArea: {
     minHeight: 60,
@@ -288,7 +291,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 10,
     paddingVertical: 12,
     marginTop: 4,
@@ -304,7 +307,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 10,
   },
   emptyState: {
@@ -315,17 +318,17 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   taskCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   taskContent: {
     flex: 1,
@@ -333,12 +336,12 @@ const styles = StyleSheet.create({
   taskTitle: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   taskDescription: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 2,
   },
   taskPointsBadge: {
@@ -347,7 +350,7 @@ const styles = StyleSheet.create({
     gap: 3,
     marginTop: 6,
     alignSelf: "flex-start",
-    backgroundColor: Colors.light.warningLight,
+    backgroundColor: theme.warningLight,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -355,7 +358,7 @@ const styles = StyleSheet.create({
   taskPointsText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.warning,
+    color: theme.warning,
   },
   deleteTaskButton: {
     width: 36,
