@@ -5,12 +5,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { WebView } from "react-native-webview";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { setPendingLocation } from "@/lib/location-store";
 
 const DEFAULT_COORDS = { latitude: 55.7558, longitude: 37.6173 };
 
 export default function LocationPickerScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ lat?: string; lng?: string }>();
   const webViewRef = useRef<any>(null);
@@ -149,11 +152,11 @@ export default function LocationPickerScreen() {
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: insets.top }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Выбор места</Text>
+        <Text style={styles.topBarTitle}>{t("picker.title")}</Text>
         <Pressable style={styles.confirmButton} onPress={handleConfirm}>
-          <Text style={styles.confirmText}>Готово</Text>
+          <Text style={styles.confirmText}>{t("common.done")}</Text>
         </Pressable>
       </View>
 
@@ -183,7 +186,7 @@ export default function LocationPickerScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         <View style={styles.coords}>
-          <Ionicons name="location-outline" size={16} color={Colors.light.textSecondary} />
+          <Ionicons name="location-outline" size={16} color={theme.textSecondary} />
           <Text style={styles.coordsText}>
             {selected.latitude.toFixed(6)}, {selected.longitude.toFixed(6)}
           </Text>
@@ -198,7 +201,7 @@ export default function LocationPickerScreen() {
           ) : (
             <>
               <Ionicons name="locate-outline" size={16} color="#fff" />
-              <Text style={styles.locateText}>Моё место</Text>
+              <Text style={styles.locateText}>{t("picker.myLocation")}</Text>
             </>
           )}
         </Pressable>
@@ -207,19 +210,19 @@ export default function LocationPickerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -231,14 +234,14 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   confirmButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   confirmText: {
     color: "#fff",
@@ -254,9 +257,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingTop: 10,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: theme.border,
   },
   coords: {
     flexDirection: "row",
@@ -266,13 +269,13 @@ const styles = StyleSheet.create({
   coordsText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   locateButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,

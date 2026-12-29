@@ -10,6 +10,7 @@ import { demoApi } from "../lib/demo/api";
 import { DEMO_ACCOUNTS, setDemoUserId } from "../lib/demo/session";
 import { getDb } from "../lib/demo/store";
 import { getCurrentMonthKey, getCurrentWeekKey } from "../lib/date-keys";
+import { setCurrentLanguage } from "../lib/i18n";
 
 const main = async () => {
   assert.match(getCurrentWeekKey(), /^\d{4}-W\d{2}$/, "ISO week key format");
@@ -29,8 +30,20 @@ const main = async () => {
   assert.ok(weekBoard.length >= 8, "week leaderboard seeded");
   assert.ok(weekBoard[0].points >= weekBoard[weekBoard.length - 1].points, "week sorted desc");
   const totalBoard = await demoApi.getLeaderboard("total");
-  assert.equal(totalBoard[0].name, "Анна Соколова", "total leader");
+  assert.equal(totalBoard[0].name, "Emma Johnson", "total leader");
   console.log("ok - leaderboard");
+
+  // Demo content follows the UI language (US seed, RU twin fields).
+  setCurrentLanguage("ru");
+  const ruToday = await demoApi.getEvents({ filter: "today" });
+  assert.equal(ruToday[0]?.title, "Уборка парка Зилкер", "RU event title");
+  const ruTasks = await demoApi.getEventTasks("event-1");
+  assert.equal(ruTasks[0]?.title, "Собрать мусор у главной аллеи", "RU task title");
+  assert.equal(ruTasks[2]?.isParticipationReport, true, "participation report flagged");
+  setCurrentLanguage("en");
+  const enToday = await demoApi.getEvents({ filter: "today" });
+  assert.equal(enToday[0]?.title, "Zilker Park Cleanup", "EN event title");
+  console.log("ok - localized demo data");
 
   setDemoUserId(DEMO_ACCOUNTS.volunteer.id);
   const participation = await demoApi.getMyParticipation("event-3");
@@ -43,7 +56,7 @@ const main = async () => {
         taskId: "event-2-task-1",
         photoUrls: ["x.jpg"],
       }),
-    /Сначала присоединитесь/,
+    /Join the event first/,
     "report without participation blocked"
   );
   console.log("ok - participation gate");
@@ -62,7 +75,7 @@ const main = async () => {
         taskId: "event-3-task-1",
         photoUrls: ["photo.jpg"],
       }),
-    /уже отправлен/,
+    /already been sent/,
     "duplicate report blocked"
   );
   console.log("ok - submit + duplicate guard");
@@ -81,7 +94,7 @@ const main = async () => {
 
   await assert.rejects(
     () => demoApi.adminDeleteTask("event-3-task-1"),
-    /отчет/,
+    /already has submitted reports/,
     "task with reports cannot be deleted"
   );
   console.log("ok - delete task guard");
@@ -95,7 +108,7 @@ const main = async () => {
   });
   await assert.rejects(
     () => demoApi.adminModerateReport(ownReport.id, true),
-    /собственный/,
+    /your own report/,
     "self-moderation blocked"
   );
   console.log("ok - self-moderation blocked");

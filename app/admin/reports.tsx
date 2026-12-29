@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -16,19 +16,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
+import type { TranslationKey } from "@/lib/i18n";
+import { tCurrent } from "@/lib/i18n";
 import { api } from "@/lib/api";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
-const STATUS_COLORS: Record<string, string> = {
-  pending: Colors.light.pending,
-  approved: Colors.light.approved,
-  rejected: Colors.light.rejected,
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: "На проверке",
-  approved: "Одобрено",
-  rejected: "Отклонено",
+const STATUS_LABELS: Record<string, TranslationKey> = {
+  pending: "status.pending",
+  approved: "status.approved",
+  rejected: "status.rejected",
 };
 
 const distanceKm = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
@@ -43,13 +41,23 @@ const distanceKm = (lat1: number, lng1: number, lat2: number, lng2: number): num
 
 const formatGeo = (report: any): string | null => {
   if (report.geoLat == null || report.geoLng == null) return null;
-  const base = `Геометка: ${Number(report.geoLat).toFixed(4)}, ${Number(report.geoLng).toFixed(4)}`;
+  const base = tCurrent("reports.geo", {
+    lat: Number(report.geoLat).toFixed(4),
+    lng: Number(report.geoLng).toFixed(4),
+  });
   if (report.eventLat == null || report.eventLng == null) return base;
   const km = distanceKm(report.geoLat, report.geoLng, report.eventLat, report.eventLng);
-  return `${base} · до места события ~${km.toFixed(1)} км`;
+  return tCurrent("reports.geoDistance", { base, km: km.toFixed(1) });
 };
 
 export default function AdminReportsScreen() {
+  const { theme, t, locale } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const STATUS_COLORS: Record<string, string> = {
+    pending: theme.pending,
+    approved: theme.approved,
+    rejected: theme.rejected,
+  };
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"pending" | "all">("pending");
@@ -83,8 +91,8 @@ export default function AdminReportsScreen() {
     }) => api.adminModerateReport(id, approve, reason),
     onError: (err: any) => {
       Alert.alert(
-        "Ошибка",
-        err?.message || "Не удалось обновить отчет"
+        t("common.error"),
+        err?.message || t("reports.updateFailed")
       );
     },
     onSuccess: () => {
@@ -128,9 +136,9 @@ export default function AdminReportsScreen() {
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.topBar}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Отчёты</Text>
+        <Text style={styles.topBarTitle}>{t("reports.title")}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -147,9 +155,7 @@ export default function AdminReportsScreen() {
               styles.filterText,
               filter === "pending" && styles.filterTextActive,
             ]}
-          >
-            На проверке
-          </Text>
+          >{t("status.pending")}</Text>
         </Pressable>
         <Pressable
           style={[
@@ -163,20 +169,18 @@ export default function AdminReportsScreen() {
               styles.filterText,
               filter === "all" && styles.filterTextActive,
             ]}
-          >
-            Все
-          </Text>
+          >{t("filter.all")}</Text>
         </Pressable>
       </View>
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.tint} />
+          <ActivityIndicator size="large" color={theme.tint} />
         </View>
       ) : isError ? (
         <View style={styles.errorState}>
-          <Ionicons name="alert-circle" size={40} color={Colors.light.danger} />
-          <Text style={styles.errorTitle}>Ошибка загрузки</Text>
+          <Ionicons name="alert-circle" size={40} color={theme.danger} />
+          <Text style={styles.errorTitle}>{t("reports.loadErrorTitle")}</Text>
           <Text style={styles.errorMessage}>
             {typeof error === "string"
               ? error
@@ -184,10 +188,10 @@ export default function AdminReportsScreen() {
               ? error.message
               : typeof (error as any)?.message === "string"
               ? (error as any).message
-              : "Не удалось загрузить отчёты"}
+              : t("reports.loadErrorFallback")}
           </Text>
           <Pressable style={styles.retryButton} onPress={() => refetch()}>
-            <Text style={styles.retryText}>Повторить</Text>
+            <Text style={styles.retryText}>{t("common.retry")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -199,12 +203,12 @@ export default function AdminReportsScreen() {
         >
           {!reports || reports.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ionicons name="document-text-outline" size={48} color={Colors.light.tabIconDefault} />
-              <Text style={styles.emptyTitle}>Нет отчётов</Text>
+              <Ionicons name="document-text-outline" size={48} color={theme.tabIconDefault} />
+              <Text style={styles.emptyTitle}>{t("reports.emptyTitle")}</Text>
               <Text style={styles.emptySubtitle}>
                 {filter === "pending"
-                  ? "Нет отчётов на проверке"
-                  : "Пока нет отправленных отчётов"}
+                  ? t("reports.emptyInReview")
+                  : t("reports.emptyNone")}
               </Text>
             </View>
           ) : (
@@ -237,12 +241,12 @@ export default function AdminReportsScreen() {
                         },
                       ]}
                     >
-                      {STATUS_LABELS[report.moderationStatus] || report.moderationStatus}
+                      {t((STATUS_LABELS[report.moderationStatus] || "status.pending") as TranslationKey)}
                     </Text>
                   </View>
                   <View style={styles.pointsBadge}>
-                    <Ionicons name="star" size={12} color={Colors.light.accent} />
-                    <Text style={styles.pointsText}>{report.taskPoints} баллов</Text>
+                    <Ionicons name="star" size={12} color={theme.accent} />
+                    <Text style={styles.pointsText}>{t("common.points", { points: report.taskPoints })}</Text>
                   </View>
                 </View>
 
@@ -256,7 +260,7 @@ export default function AdminReportsScreen() {
 
                 {report.moderationStatus === "rejected" && report.moderationReason ? (
                   <Text style={styles.reportReason}>
-                    Причина отклонения: {report.moderationReason}
+                    {t("reports.rejectionReason", { reason: report.moderationReason })}
                   </Text>
                 ) : null}
 
@@ -280,28 +284,28 @@ export default function AdminReportsScreen() {
                 ) : null}
 
                 <Text style={styles.reportDate}>
-                  {new Date(report.createdAt).toLocaleString("ru-RU")}
+                  {new Date(report.createdAt).toLocaleString(locale)}
                 </Text>
 
                 {(report.moderationStatus === "pending" ||
                   report.moderationStatus === "rejected") && (
                   <View style={styles.actionRow}>
-                    <Pressable
+                    <AnimatedPressable
                       style={styles.approveButton}
                       onPress={() => handleApprove(report.id)}
                       disabled={moderateMutation.isPending}
                     >
                       <Ionicons name="checkmark" size={18} color="#fff" />
-                      <Text style={styles.approveText}>Одобрить</Text>
-                    </Pressable>
-                    <Pressable
+                      <Text style={styles.approveText}>{t("reports.approve")}</Text>
+                    </AnimatedPressable>
+                    <AnimatedPressable
                       style={styles.rejectButton}
                       onPress={() => handleReject(report.id)}
                       disabled={moderateMutation.isPending}
                     >
-                      <Ionicons name="close" size={18} color={Colors.light.danger} />
-                      <Text style={styles.rejectText}>Отклонить</Text>
-                    </Pressable>
+                      <Ionicons name="close" size={18} color={theme.danger} />
+                      <Text style={styles.rejectText}>{t("reports.reject")}</Text>
+                    </AnimatedPressable>
                   </View>
                 )}
 
@@ -311,23 +315,21 @@ export default function AdminReportsScreen() {
                       style={styles.rejectInput}
                       value={rejectReason}
                       onChangeText={setRejectReason}
-                      placeholder="Причина отклонения (необязательно)"
-                      placeholderTextColor={Colors.light.textSecondary}
+                      placeholder={t("reports.rejectReasonPlaceholder")}
+                      placeholderTextColor={theme.textSecondary}
                     />
                     <View style={styles.rejectActions}>
                       <Pressable
                         style={styles.rejectCancelButton}
                         onPress={() => setRejectingId(null)}
                       >
-                        <Text style={styles.rejectCancelText}>Отмена</Text>
+                        <Text style={styles.rejectCancelText}>{t("common.cancel")}</Text>
                       </Pressable>
                       <Pressable
                         style={styles.rejectConfirmButton}
                         onPress={() => handleReject(report.id)}
                       >
-                        <Text style={styles.rejectConfirmText}>
-                          Подтвердить
-                        </Text>
+                        <Text style={styles.rejectConfirmText}>{t("reports.confirmReject")}</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -352,26 +354,26 @@ export default function AdminReportsScreen() {
               contentFit="contain"
             />
           ) : null}
-          <Text style={styles.photoModalHint}>Нажмите, чтобы закрыть</Text>
+          <Text style={styles.photoModalHint}>{t("reports.tapToClose")}</Text>
         </Pressable>
       </Modal>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -383,7 +385,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   filterRow: {
@@ -396,19 +398,19 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     alignItems: "center",
   },
   filterChipActive: {
-    backgroundColor: Colors.light.tint,
-    borderColor: Colors.light.tint,
+    backgroundColor: theme.tint,
+    borderColor: theme.tint,
   },
   filterText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   filterTextActive: {
     color: "#fff",
@@ -428,12 +430,12 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   errorMessage: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     textAlign: "center",
   },
   retryButton: {
@@ -441,7 +443,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   retryText: {
     color: "#fff",
@@ -459,20 +461,20 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   reportCard: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   reportHeader: {
     flexDirection: "row",
@@ -501,7 +503,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    backgroundColor: Colors.light.warningLight,
+    backgroundColor: theme.warningLight,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -509,31 +511,31 @@ const styles = StyleSheet.create({
   pointsText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.warning,
+    color: theme.warning,
   },
   reportUser: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   reportEvent: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 2,
   },
   reportTask: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 1,
   },
   reportComment: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
     marginTop: 6,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     padding: 8,
     borderRadius: 8,
   },
@@ -550,19 +552,19 @@ const styles = StyleSheet.create({
   reportDate: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 6,
   },
   reportGeo: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 6,
   },
   reportReason: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
     marginTop: 6,
   },
   photoModal: {
@@ -594,7 +596,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    backgroundColor: Colors.light.success,
+    backgroundColor: theme.success,
     borderRadius: 8,
     paddingVertical: 10,
   },
@@ -609,12 +611,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    backgroundColor: Colors.light.dangerLight,
+    backgroundColor: theme.dangerLight,
     borderRadius: 8,
     paddingVertical: 10,
   },
   rejectText: {
-    color: Colors.light.danger,
+    color: theme.danger,
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
@@ -623,15 +625,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   rejectInput: {
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   rejectActions: {
     flexDirection: "row",
@@ -642,19 +644,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
   },
   rejectCancelText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   rejectConfirmButton: {
     flex: 1,
     alignItems: "center",
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: Colors.light.danger,
+    backgroundColor: theme.danger,
   },
   rejectConfirmText: {
     color: "#fff",

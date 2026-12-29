@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -14,7 +14,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { WebView } from "react-native-webview";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { api } from "@/lib/api";
 
 let MapView: any = null;
@@ -24,6 +25,8 @@ try {
 } catch {}
 
 export default function MapScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [, setSelectedEventId] = useState<string | number | null>(null);
@@ -212,15 +215,15 @@ export default function MapScreen() {
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <View style={styles.logoCircle}>
-              <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+              <Ionicons name="leaf" size={20} color={theme.tint} />
             </View>
-            <Text style={styles.logoText}>Эковолонтер</Text>
+            <Text style={styles.logoText}>{t("app.name")}</Text>
           </View>
-          <Text style={styles.headerTitle}>Карта событий</Text>
+          <Text style={styles.headerTitle}>{t("map.title")}</Text>
         </View>
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={Colors.light.tint} />
+            <ActivityIndicator size="large" color={theme.tint} />
           </View>
         ) : (
           <ScrollView
@@ -236,14 +239,14 @@ export default function MapScreen() {
                 ]}
                 onPress={() => router.push(`/event/${event.id}`)}
               >
-                <Ionicons name="location" size={20} color={Colors.light.tint} />
+                <Ionicons name="location" size={20} color={theme.tint} />
                 <View style={styles.eventItemContent}>
                   <Text style={styles.eventItemTitle}>{event.title}</Text>
                   <Text style={styles.eventItemAddress}>
                     {event.address || `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.light.tabIconDefault} />
+                <Ionicons name="chevron-forward" size={18} color={theme.tabIconDefault} />
               </Pressable>
             ))}
           </ScrollView>
@@ -352,11 +355,11 @@ export default function MapScreen() {
       <View style={styles.header}>
         <View style={styles.logoContainer}>
           <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+            <Ionicons name="leaf" size={20} color={theme.tint} />
           </View>
-          <Text style={styles.logoText}>Эковолонтер</Text>
+          <Text style={styles.logoText}>{t("app.name")}</Text>
         </View>
-        <Text style={styles.headerTitle}>Карта событий</Text>
+        <Text style={styles.headerTitle}>{t("map.title")}</Text>
       </View>
 
       <View style={styles.webViewWrap}>
@@ -397,26 +400,20 @@ export default function MapScreen() {
 
       {locationStatus === "denied" && (
         <View style={[styles.locationNotice, { top: insets.top + 10 }]}>
-          <Ionicons name="alert-circle-outline" size={16} color={Colors.light.textSecondary} />
-          <Text style={styles.locationNoticeText}>
-            Доступ к геолокации запрещён. Показана карта по умолчанию.
-          </Text>
+          <Ionicons name="alert-circle-outline" size={16} color={theme.textSecondary} />
+          <Text style={styles.locationNoticeText}>{t("map.locationDeniedDefault")}</Text>
         </View>
       )}
       {locationStatus === "error" && (
         <View style={[styles.locationNotice, { top: insets.top + 10 }]}>
-          <Ionicons name="alert-circle-outline" size={16} color={Colors.light.textSecondary} />
-          <Text style={styles.locationNoticeText}>
-            Не удалось определить местоположение.
-          </Text>
+          <Ionicons name="alert-circle-outline" size={16} color={theme.textSecondary} />
+          <Text style={styles.locationNoticeText}>{t("map.locationFailed")}</Text>
         </View>
       )}
       {locationStatus === "disabled" && (
         <View style={[styles.locationNotice, { top: insets.top + 10 }]}>
-          <Ionicons name="alert-circle-outline" size={16} color={Colors.light.textSecondary} />
-          <Text style={styles.locationNoticeText}>
-            Службы геолокации выключены. Включите GPS, чтобы увидеть своё местоположение.
-          </Text>
+          <Ionicons name="alert-circle-outline" size={16} color={theme.textSecondary} />
+          <Text style={styles.locationNoticeText}>{t("map.locationServicesOff")}</Text>
         </View>
       )}
 
@@ -425,9 +422,9 @@ export default function MapScreen() {
         onPress={requestHighAccuracyFix}
       >
         {isLocating ? (
-          <ActivityIndicator size="small" color={Colors.light.text} />
+          <ActivityIndicator size="small" color={theme.text} />
         ) : (
-          <Ionicons name="locate" size={18} color={Colors.light.text} />
+          <Ionicons name="locate" size={18} color={theme.text} />
         )}
       </Pressable>
 
@@ -437,7 +434,7 @@ export default function MapScreen() {
             style={styles.selectedCardClose}
             onPress={() => setSelectedEvent(null)}
           >
-            <Ionicons name="close" size={20} color={Colors.light.textSecondary} />
+            <Ionicons name="close" size={20} color={theme.textSecondary} />
           </Pressable>
           <Text style={styles.selectedCardTitle}>{selectedEvent.title}</Text>
           <Text style={styles.selectedCardAddress}>
@@ -451,7 +448,7 @@ export default function MapScreen() {
               setSelectedEventId(null);
             }}
           >
-            <Text style={styles.selectedCardButtonText}>Подробнее</Text>
+            <Text style={styles.selectedCardButtonText}>{t("common.details")}</Text>
           </Pressable>
         </View>
       )}
@@ -459,10 +456,10 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   header: {
     paddingHorizontal: 20,
@@ -478,20 +475,20 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
   },
   logoText: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 6,
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   center: {
@@ -515,7 +512,7 @@ const styles = StyleSheet.create({
   webMapNoticeText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   webViewWrap: {
     flex: 1,
@@ -524,7 +521,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   webView: {
     flex: 1,
@@ -533,12 +530,12 @@ const styles = StyleSheet.create({
   eventItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 14,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   eventItemContent: {
     flex: 1,
@@ -547,12 +544,12 @@ const styles = StyleSheet.create({
   eventItemTitle: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   eventItemAddress: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 2,
   },
   selectedCard: {
@@ -560,7 +557,7 @@ const styles = StyleSheet.create({
     left: 20,
     right: 20,
     zIndex: 20,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 16,
     padding: 16,
     shadowColor: "#000",
@@ -577,17 +574,17 @@ const styles = StyleSheet.create({
   selectedCardTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 4,
   },
   selectedCardAddress: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 12,
   },
   selectedCardButton: {
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: "center",
@@ -601,7 +598,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignSelf: "center",
     zIndex: 20,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -609,25 +606,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   locationNoticeText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   locationButton: {
     position: "absolute",
     right: 16,
     zIndex: 30,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 999,
     width: 44,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,

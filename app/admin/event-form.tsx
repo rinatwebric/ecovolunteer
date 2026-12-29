@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -17,7 +17,9 @@ import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
+import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { consumePendingLocation } from "@/lib/location-store";
 
@@ -30,16 +32,19 @@ const CATEGORIES = [
   "water",
 ];
 
-const CATEGORY_LABELS: Record<string, string> = {
-  cleanup: "Уборка",
-  planting: "Посадка",
-  recycling: "Переработка",
-  education: "Образование",
-  wildlife: "Дикая природа",
-  water: "Вода",
+const CATEGORY_LABELS: Record<string, TranslationKey> = {
+  cleanup: "category.cleanup",
+  planting: "category.planting",
+  recycling: "category.recycling",
+  education: "category.education",
+  wildlife: "category.wildlife",
+  water: "category.water",
+  default: "category.default",
 };
 
 export default function EventFormScreen() {
+  const { theme, t, locale } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
@@ -148,7 +153,7 @@ export default function EventFormScreen() {
   }, []);
 
   const formatDateTime = (value: Date) =>
-    value.toLocaleString("ru-RU", {
+    value.toLocaleString(locale, {
       day: "2-digit",
       month: "long",
       year: "numeric",
@@ -214,30 +219,30 @@ export default function EventFormScreen() {
   const handleSave = async () => {
     setError("");
     if (!title.trim() || !description.trim()) {
-      setError("Пожалуйста, заполните все обязательные поля");
+      setError(t("error.requiredFields"));
       return;
     }
 
     const startAtDate = startDate;
     const endAtDate = endDate;
     if (Number.isNaN(startAtDate.getTime()) || Number.isNaN(endAtDate.getTime())) {
-      setError("Укажите корректные дату и время");
+      setError(t("form.invalidDateTime"));
       return;
     }
     if (
       Platform.OS === "web" &&
       (!parseInputValue(startText) || !parseInputValue(endText))
     ) {
-      setError("Укажите корректные дату и время в формате ГГГГ-ММ-ДДTЧЧ:мм");
+      setError(t("form.invalidDateTimeFormat"));
       return;
     }
     const now = new Date();
     if (!isEditing && startAtDate.getTime() < now.getTime()) {
-      setError("Дата начала должна быть в будущем");
+      setError(t("form.startInFutureOnly"));
       return;
     }
     if (endAtDate.getTime() <= startAtDate.getTime()) {
-      setError("Дата окончания должна быть позже начала");
+      setError(t("form.endAfterStart"));
       return;
     }
     const latValue = parseFloat(lat);
@@ -250,7 +255,7 @@ export default function EventFormScreen() {
       lngValue < -180 ||
       lngValue > 180
     ) {
-      setError("Укажите место: нажмите «Определить» или выберите его «На карте»");
+      setError(t("form.locationRequired"));
       return;
     }
 
@@ -280,7 +285,7 @@ export default function EventFormScreen() {
       }
       handleGoBack();
     } catch (err: any) {
-      setError(err.message || "Не удалось сохранить событие");
+      setError(err.message || t("form.saveEventFailed"));
     }
     setSaving(false);
   };
@@ -291,7 +296,7 @@ export default function EventFormScreen() {
 
     if (Platform.OS === "web") {
       if (!navigator.geolocation) {
-        setError("Геолокация не поддерживается вашим браузером");
+        setError(t("form.geolocationUnsupported"));
         setLocationLoading(false);
         return;
       }
@@ -304,15 +309,15 @@ export default function EventFormScreen() {
         },
         (error) => {
           console.error("Web geolocation error:", error);
-          let errMsg = "Не удалось определить местоположение";
+          let errMsg = t("form.locationFailedShort");
           if (error.code === error.PERMISSION_DENIED) {
-            errMsg = "Разрешение на доступ к геоданным отклонено. Разрешите доступ к местоположению в настройках браузера/сайта.";
+            errMsg = t("form.geoPermissionDenied");
           } else if (error.code === error.POSITION_UNAVAILABLE) {
-            errMsg = "Службы геолокации недоступны или отключены в вашей системе.";
+            errMsg = t("form.geoUnavailable");
           } else if (error.code === error.TIMEOUT) {
-            errMsg = "Истекло время ожидания при запросе местоположения.";
+            errMsg = t("form.geoTimeout");
           }
-          setError(`${errMsg} (${error.message || 'Ошибка ' + error.code})`);
+          setError(`${errMsg} (${error.message || `${t("common.error")} ${error.code}`})`);
           setLocationLoading(false);
         },
         { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
@@ -323,7 +328,7 @@ export default function EventFormScreen() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        setError("Нужно разрешение на доступ к геолокации");
+        setError(t("form.locationPermissionNeeded"));
         setLocationLoading(false);
         return;
       }
@@ -333,7 +338,7 @@ export default function EventFormScreen() {
       setLat(pos.coords.latitude.toFixed(6));
       setLng(pos.coords.longitude.toFixed(6));
     } catch (err: any) {
-      setError(`Не удалось определить местоположение: ${err?.message || err}`);
+      setError(t("form.locationFailedWithDetail", { detail: String(err?.message || err) }));
     }
     setLocationLoading(false);
   };
@@ -347,7 +352,7 @@ export default function EventFormScreen() {
 
   const handleDelete = async () => {
     if (Platform.OS === "web") {
-      const confirmDelete = window.confirm("Вы уверены? Это также удалит все задания и отчеты.");
+      const confirmDelete = window.confirm(t("form.deleteConfirmMessage"));
       if (!confirmDelete) return;
       
       setDeleting(true);
@@ -358,19 +363,19 @@ export default function EventFormScreen() {
         qc.invalidateQueries({ queryKey: ["event", eventId] });
         handleGoBack();
       } catch {
-        setError("Не удалось удалить событие");
+        setError(t("form.deleteFailed"));
       }
       setDeleting(false);
       return;
     }
 
     Alert.alert(
-      "Удалить событие",
-      "Вы уверены? Это также удалит все задания и отчеты.",
+      t("form.deleteEvent"),
+      t("form.deleteConfirmMessage"),
       [
-        { text: "Отмена", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Удалить",
+          text: t("common.delete"),
           style: "destructive",
           onPress: async () => {
             setDeleting(true);
@@ -381,7 +386,7 @@ export default function EventFormScreen() {
               qc.invalidateQueries({ queryKey: ["event", eventId] });
               handleGoBack();
             } catch {
-              setError("Не удалось удалить событие");
+              setError(t("form.deleteFailed"));
             }
             setDeleting(false);
           },
@@ -397,10 +402,10 @@ export default function EventFormScreen() {
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
         <Text style={styles.topBarTitle}>
-          {isEditing ? "Редактировать событие" : "Новое событие"}
+          {isEditing ? t("form.editTitle") : t("form.newTitle")}
         </Text>
         <View style={{ width: 40 }} />
       </View>
@@ -411,30 +416,30 @@ export default function EventFormScreen() {
       >
         {error ? (
           <View style={styles.errorBanner}>
-            <Ionicons name="alert-circle" size={16} color={Colors.light.danger} />
+            <Ionicons name="alert-circle" size={16} color={theme.danger} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : null}
         
         <View style={styles.field}>
-          <Text style={styles.label}>Название *</Text>
+          <Text style={styles.label}>{t("form.titleLabel")}</Text>
           <TextInput
             style={styles.input}
             value={title}
             onChangeText={setTitle}
-            placeholder="Название события"
-            placeholderTextColor={Colors.light.textSecondary}
+            placeholder={t("form.eventTitlePlaceholder")}
+            placeholderTextColor={theme.textSecondary}
           />
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Описание *</Text>
+          <Text style={styles.label}>{t("form.descriptionLabel")}</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
             value={description}
             onChangeText={setDescription}
-            placeholder="Описание события"
-            placeholderTextColor={Colors.light.textSecondary}
+            placeholder={t("form.eventDescriptionPlaceholder")}
+            placeholderTextColor={theme.textSecondary}
             multiline
             numberOfLines={4}
             textAlignVertical="top"
@@ -442,7 +447,7 @@ export default function EventFormScreen() {
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Категория</Text>
+          <Text style={styles.label}>{t("form.categoryLabel")}</Text>
           <View style={styles.categoryRow}>
             {CATEGORIES.map((c) => (
               <Pressable
@@ -453,7 +458,7 @@ export default function EventFormScreen() {
                 <Text
                   style={[styles.categoryChipText, category === c && styles.categoryChipTextActive]}
                 >
-                  {CATEGORY_LABELS[c] || c}
+                  {t((CATEGORY_LABELS[c] || "category.default") as TranslationKey)}
                 </Text>
               </Pressable>
             ))}
@@ -461,7 +466,7 @@ export default function EventFormScreen() {
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Начало *</Text>
+          <Text style={styles.label}>{t("form.startsAtLabel")}</Text>
           {Platform.OS === "web" ? (
             <TextInput
               style={styles.input}
@@ -475,19 +480,19 @@ export default function EventFormScreen() {
                 const parsed = parseInputValue(startText);
                 setStartText(toInputValue(parsed ?? startDate));
               }}
-              placeholder="ГГГГ-ММ-ДДTЧЧ:мм"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholder={t("form.datetimePlaceholder")}
+              placeholderTextColor={theme.textSecondary}
             />
           ) : (
             <Pressable style={styles.dateField} onPress={() => openPicker("start")}>
-              <Ionicons name="calendar-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="calendar-outline" size={18} color={theme.tint} />
               <Text style={styles.dateFieldText}>{formatDateTime(startDate)}</Text>
             </Pressable>
           )}
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Окончание *</Text>
+          <Text style={styles.label}>{t("form.endsAtLabel")}</Text>
           {Platform.OS === "web" ? (
             <TextInput
               style={styles.input}
@@ -501,26 +506,26 @@ export default function EventFormScreen() {
                 const parsed = parseInputValue(endText);
                 setEndText(toInputValue(parsed ?? endDate));
               }}
-              placeholder="ГГГГ-ММ-ДДTЧЧ:мм"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholder={t("form.datetimePlaceholder")}
+              placeholderTextColor={theme.textSecondary}
             />
           ) : (
             <Pressable style={styles.dateField} onPress={() => openPicker("end")}>
-              <Ionicons name="calendar-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="calendar-outline" size={18} color={theme.tint} />
               <Text style={styles.dateFieldText}>{formatDateTime(endDate)}</Text>
             </Pressable>
           )}
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Место *</Text>
+          <Text style={styles.label}>{t("form.locationLabel")}</Text>
           <View style={styles.locationRow}>
             <View style={styles.locationInfo}>
-              <Ionicons name="location-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="location-outline" size={18} color={theme.tint} />
               <Text style={styles.locationText}>
                 {Number.isFinite(parseFloat(lat)) && Number.isFinite(parseFloat(lng))
                   ? `${parseFloat(lat).toFixed(6)}, ${parseFloat(lng).toFixed(6)}`
-                  : "Местоположение не задано"}
+                  : t("form.locationNotSet")}
               </Text>
             </View>
             <View style={styles.locationActions}>
@@ -534,37 +539,37 @@ export default function EventFormScreen() {
                 ) : (
                   <>
                     <Ionicons name="locate-outline" size={16} color="#fff" />
-                    <Text style={styles.locationButtonText}>Определить</Text>
+                    <Text style={styles.locationButtonText}>{t("form.detect")}</Text>
                   </>
                 )}
               </Pressable>
               <Pressable style={styles.locationButtonSecondary} onPress={handlePickOnMap}>
-                <Ionicons name="map-outline" size={16} color={Colors.light.tint} />
-                <Text style={styles.locationButtonSecondaryText}>На карте</Text>
+                <Ionicons name="map-outline" size={16} color={theme.tint} />
+                <Text style={styles.locationButtonSecondaryText}>{t("form.onMap")}</Text>
               </Pressable>
             </View>
           </View>
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Адрес</Text>
+          <Text style={styles.label}>{t("form.addressLabel")}</Text>
           <TextInput
             style={styles.input}
             value={address}
             onChangeText={setAddress}
-            placeholder="Улица, город"
-            placeholderTextColor={Colors.light.textSecondary}
+            placeholder={t("form.addressPlaceholder")}
+            placeholderTextColor={theme.textSecondary}
           />
         </View>
 
         {isEditing && (
           <Pressable style={styles.deleteButton} onPress={handleDelete} disabled={deleting}>
             {deleting ? (
-              <ActivityIndicator size="small" color={Colors.light.danger} />
+              <ActivityIndicator size="small" color={theme.danger} />
             ) : (
               <>
-                <Ionicons name="trash-outline" size={18} color={Colors.light.danger} />
-                <Text style={styles.deleteText}>Удалить событие</Text>
+                <Ionicons name="trash-outline" size={18} color={theme.danger} />
+                <Text style={styles.deleteText}>{t("form.deleteEvent")}</Text>
               </>
             )}
           </Pressable>
@@ -591,7 +596,7 @@ export default function EventFormScreen() {
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <Text style={styles.saveText}>
-              {isEditing ? "Сохранить изменения" : "Создать событие"}
+              {isEditing ? t("form.saveChanges") : t("form.createEvent")}
             </Text>
           )}
         </Pressable>
@@ -600,19 +605,19 @@ export default function EventFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -624,7 +629,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   content: {
@@ -637,35 +642,35 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   dateField: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   dateFieldText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   textArea: {
     minHeight: 80,
@@ -679,18 +684,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   categoryChipActive: {
-    backgroundColor: Colors.light.tint,
-    borderColor: Colors.light.tint,
+    backgroundColor: theme.tint,
+    borderColor: theme.tint,
   },
   categoryChipText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   categoryChipTextActive: {
     color: "#fff",
@@ -703,10 +708,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -722,13 +727,13 @@ const styles = StyleSheet.create({
   locationText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   locationButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -745,13 +750,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
   locationButtonSecondaryText: {
-    color: Colors.light.tint,
+    color: theme.tint,
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
@@ -766,7 +771,7 @@ const styles = StyleSheet.create({
   deleteText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
   },
   bottomBar: {
     position: "absolute",
@@ -775,15 +780,15 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: theme.border,
   },
   errorBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.dangerLight,
+    backgroundColor: theme.dangerLight,
     borderRadius: 10,
     padding: 12,
     marginBottom: 16,
@@ -791,11 +796,11 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
     flex: 1,
   },
   saveButton: {
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",

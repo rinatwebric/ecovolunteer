@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,12 +13,17 @@ import {
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoMode } from "@/lib/data-mode";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { PreferencesControls } from "@/components/PreferencesControls";
 import { DEMO_ACCOUNTS } from "@/lib/demo/session";
 
 export default function AuthScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { login, register, loginAsDemo } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
@@ -40,11 +45,11 @@ export default function AuthScreen() {
   const handleSubmit = async () => {
     setError("");
     if (!email.trim() || !password.trim()) {
-      setError("Пожалуйста, заполните все обязательные поля");
+      setError(t("error.requiredFields"));
       return;
     }
     if (!isLogin && !fullName.trim()) {
-      setError("Пожалуйста, укажите имя и фамилию");
+      setError(t("auth.requiredNameFull"));
       return;
     }
     setLoading(true);
@@ -61,7 +66,7 @@ export default function AuthScreen() {
       }
       goBackOrHome();
     } catch (err: any) {
-      setError(err.message || "Что-то пошло не так");
+      setError(err.message || t("common.somethingWrong"));
     }
     setLoading(false);
   };
@@ -73,7 +78,7 @@ export default function AuthScreen() {
       await loginAsDemo(role);
       goBackOrHome();
     } catch (err: any) {
-      setError(err.message || "Не удалось войти в демо-режим");
+      setError(err.message || t("auth.demoLoginFailed"));
     }
     setLoading(false);
   };
@@ -94,34 +99,34 @@ export default function AuthScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Pressable style={styles.closeButton} onPress={goBackOrHome}>
-          <Ionicons name="close" size={24} color={Colors.light.text} />
+          <Ionicons name="close" size={24} color={theme.text} />
         </Pressable>
 
         <View style={styles.logoContainer}>
           <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={36} color={Colors.light.tint} />
+            <Ionicons name="leaf" size={36} color={theme.tint} />
           </View>
-          <Text style={styles.logoText}>Эковолонтер</Text>
+          <Text style={styles.logoText}>{t("app.name")}</Text>
         </View>
 
         <Text style={styles.title}>
-          {isLogin ? "Вход" : "Регистрация"}
+          {isLogin ? t("auth.signInTitle") : t("auth.registerTitle")}
         </Text>
 
         {error ? (
           <View style={styles.errorBanner}>
-            <Ionicons name="alert-circle" size={16} color={Colors.light.danger} />
+            <Ionicons name="alert-circle" size={16} color={theme.danger} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : null}
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={18} color={Colors.light.textSecondary} />
+            <Ionicons name="mail-outline" size={18} color={theme.textSecondary} />
             <TextInput
               style={styles.input}
               placeholder="Email"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholderTextColor={theme.textSecondary}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -133,11 +138,11 @@ export default function AuthScreen() {
 
           {!isLogin && (
             <View style={styles.inputContainer}>
-              <Ionicons name="id-card-outline" size={18} color={Colors.light.textSecondary} />
+              <Ionicons name="id-card-outline" size={18} color={theme.textSecondary} />
               <TextInput
                 style={styles.input}
-                placeholder="Имя и фамилия"
-                placeholderTextColor={Colors.light.textSecondary}
+                placeholder={t("auth.namePlaceholder")}
+                placeholderTextColor={theme.textSecondary}
                 value={fullName}
                 onChangeText={setFullName}
                 autoCapitalize="words"
@@ -146,11 +151,11 @@ export default function AuthScreen() {
           )}
 
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={18} color={Colors.light.textSecondary} />
+            <Ionicons name="lock-closed-outline" size={18} color={theme.textSecondary} />
             <TextInput
               style={styles.input}
-              placeholder="Пароль"
-              placeholderTextColor={Colors.light.textSecondary}
+              placeholder={t("auth.passwordPlaceholder")}
+              placeholderTextColor={theme.textSecondary}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -159,18 +164,18 @@ export default function AuthScreen() {
 
           {!isLogin && (
             <View style={styles.inputContainer}>
-              <Ionicons name="location-outline" size={18} color={Colors.light.textSecondary} />
+              <Ionicons name="location-outline" size={18} color={theme.textSecondary} />
               <TextInput
                 style={styles.input}
-                placeholder="Город (необязательно)"
-                placeholderTextColor={Colors.light.textSecondary}
+                placeholder={t("auth.cityPlaceholder")}
+                placeholderTextColor={theme.textSecondary}
                 value={city}
                 onChangeText={setCity}
               />
             </View>
           )}
 
-          <Pressable
+          <AnimatedPressable
             style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             disabled={loading}
@@ -179,32 +184,35 @@ export default function AuthScreen() {
               <ActivityIndicator size="small" color="#fff" />
             ) : (
               <Text style={styles.submitButtonText}>
-                {isLogin ? "Войти" : "Зарегистрироваться"}
+                {isLogin ? t("common.signIn") : t("auth.registerSubmit")}
               </Text>
             )}
-          </Pressable>
+          </AnimatedPressable>
 
           {isDemoMode ? (
             <View style={styles.demoBox}>
               <Text style={styles.demoHint}>
-                Демо-режим: данные хранятся локально и сбрасываются при перезагрузке. Вход
-                волонтёра: {DEMO_ACCOUNTS.volunteer.email} / {DEMO_ACCOUNTS.volunteer.password}.
-                Админ: {DEMO_ACCOUNTS.admin.email} / {DEMO_ACCOUNTS.admin.password}.
+                {t("auth.demoHint", {
+                  volunteerEmail: DEMO_ACCOUNTS.volunteer.email,
+                  volunteerPassword: DEMO_ACCOUNTS.volunteer.password,
+                  adminEmail: DEMO_ACCOUNTS.admin.email,
+                  adminPassword: DEMO_ACCOUNTS.admin.password,
+                })}
               </Text>
-              <Pressable
+              <AnimatedPressable
                 style={[styles.demoButton, loading && styles.submitButtonDisabled]}
                 onPress={() => handleDemoLogin("user")}
                 disabled={loading}
               >
-                <Text style={styles.demoButtonText}>Войти как демо-волонтёр</Text>
-              </Pressable>
-              <Pressable
+                <Text style={styles.demoButtonText}>{t("auth.demoVolunteer")}</Text>
+              </AnimatedPressable>
+              <AnimatedPressable
                 style={[styles.demoButtonOutline, loading && styles.submitButtonDisabled]}
                 onPress={() => handleDemoLogin("admin")}
                 disabled={loading}
               >
-                <Text style={styles.demoButtonOutlineText}>Войти как админ</Text>
-              </Pressable>
+                <Text style={styles.demoButtonOutlineText}>{t("auth.demoAdmin")}</Text>
+              </AnimatedPressable>
             </View>
           ) : null}
 
@@ -220,20 +228,24 @@ export default function AuthScreen() {
           >
             <Text style={styles.switchText}>
               {isLogin
-                ? "Нет аккаунта? Зарегистрируйтесь"
-                : "Уже есть аккаунт? Войдите"}
+                ? t("auth.noAccount")
+                : t("auth.haveAccount")}
             </Text>
           </Pressable>
+        </View>
+
+        <View style={{ marginTop: 20 }}>
+          <PreferencesControls />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -255,20 +267,20 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
   },
   logoText: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 12,
   },
   title: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
     lineHeight: 30,
     marginBottom: 20,
@@ -277,7 +289,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.dangerLight,
+    backgroundColor: theme.dangerLight,
     borderRadius: 10,
     padding: 12,
     marginBottom: 16,
@@ -285,7 +297,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
     flex: 1,
   },
   form: {
@@ -294,10 +306,10 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 10,
@@ -306,10 +318,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   submitButton: {
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
@@ -329,20 +341,20 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
-    backgroundColor: Colors.light.surface,
+    borderColor: theme.border,
+    backgroundColor: theme.surface,
   },
   demoHint: {
     fontSize: 13,
     lineHeight: 18,
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     fontFamily: "Inter_400Regular",
   },
   demoButton: {
     alignItems: "center",
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   demoButtonText: {
     color: "#fff",
@@ -354,11 +366,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.tint,
+    borderColor: theme.tint,
     backgroundColor: "transparent",
   },
   demoButtonOutlineText: {
-    color: Colors.light.tint,
+    color: theme.tint,
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
   },
@@ -369,7 +381,7 @@ const styles = StyleSheet.create({
   switchText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.tint,
+    color: theme.tint,
     lineHeight: 20,
   },
 });

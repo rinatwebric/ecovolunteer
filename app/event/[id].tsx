@@ -14,9 +14,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
+import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { Enter } from "@/components/Enter";
 
 const CATEGORY_ICONS: Record<string, string> = {
   cleanup: "trash-outline",
@@ -28,17 +32,19 @@ const CATEGORY_ICONS: Record<string, string> = {
   default: "earth-outline",
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  cleanup: "Уборка",
-  planting: "Посадка",
-  recycling: "Переработка",
-  education: "Образование",
-  wildlife: "Дикая природа",
-  water: "Вода",
-  default: "Другое",
+const CATEGORY_LABELS: Record<string, TranslationKey> = {
+  cleanup: "category.cleanup",
+  planting: "category.planting",
+  recycling: "category.recycling",
+  education: "category.education",
+  wildlife: "category.wildlife",
+  water: "category.water",
+  default: "category.default",
 };
 
 export default function EventDetailScreen() {
+  const { theme, t, locale } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -105,7 +111,7 @@ export default function EventDetailScreen() {
       qc.invalidateQueries({ queryKey: ["participants", id] });
     },
     onError: (err: any) => {
-      setActionError(err?.message || "Не удалось присоединиться к событию");
+      setActionError(err?.message || t("event.joinFailed"));
     },
   });
 
@@ -118,7 +124,7 @@ export default function EventDetailScreen() {
       qc.invalidateQueries({ queryKey: ["participants", id] });
     },
     onError: (err: any) => {
-      setActionError(err?.message || "Не удалось покинуть событие");
+      setActionError(err?.message || t("event.leaveFailed"));
     },
   });
   const handleCreateDefaultTask = async () => {
@@ -127,13 +133,13 @@ export default function EventDetailScreen() {
     try {
       await api.adminCreateTask({
         eventId: id!,
-        title: "Отчет об участии",
-        description: "Сделайте фото и коротко опишите, что было сделано.",
+        title: t("task.participationReport.title"),
+        description: t("task.participationReport.description"),
         points: 10,
       });
       qc.invalidateQueries({ queryKey: ["event-tasks", id] });
     } catch (err: any) {
-      Alert.alert("Ошибка", err?.message || "Не удалось создать задание");
+      Alert.alert(t("common.error"), err?.message || t("task.createFailed"));
     }
     setCreatingDefaultTask(false);
   };
@@ -155,7 +161,7 @@ export default function EventDetailScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
+        <ActivityIndicator size="large" color={theme.tint} />
       </View>
     );
   }
@@ -164,11 +170,11 @@ export default function EventDetailScreen() {
     return (
       <View style={[styles.container, styles.center]}>
         <Text style={styles.errorText}>
-          Не удалось загрузить событие
+          {t("event.loadFailed")}
           {eventError instanceof Error ? `: ${eventError.message}` : ""}
         </Text>
         <Pressable style={styles.retryButton} onPress={() => refetchEvent()}>
-          <Text style={styles.retryButtonText}>Повторить</Text>
+          <Text style={styles.retryButtonText}>{t("common.retry")}</Text>
         </Pressable>
       </View>
     );
@@ -177,14 +183,14 @@ export default function EventDetailScreen() {
   if (!event) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Text style={styles.errorText}>Событие не найдено</Text>
+        <Text style={styles.errorText}>{t("event.notFound")}</Text>
       </View>
     );
   }
 
   const iconName =
     CATEGORY_ICONS[event.category] || CATEGORY_ICONS.default;
-  const categoryLabel =
+  const categoryLabelKey =
     CATEGORY_LABELS[event.category] || CATEGORY_LABELS.default;
   const startDate = new Date(event.startAt);
   const endDate = new Date(event.endAt);
@@ -194,32 +200,32 @@ export default function EventDetailScreen() {
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.topBarTitle} numberOfLines={1}>
-          Детали события
-        </Text>
+        <Text style={styles.topBarTitle} numberOfLines={1}>{t("event.detailsTitle")}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 80 }]}
       >
+        <Enter>
         <View style={styles.heroSection}>
           <View style={styles.heroIcon}>
-            <Ionicons name={iconName as any} size={40} color={Colors.light.tint} />
+            <Ionicons name={iconName as any} size={40} color={theme.tint} />
           </View>
           <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>{categoryLabel}</Text>
+            <Text style={styles.categoryText}>{t(categoryLabelKey)}</Text>
           </View>
         </View>
+        </Enter>
 
         <Text style={styles.title}>{event.title}</Text>
         <Text style={styles.description}>{event.description}</Text>
 
         {actionError ? (
           <View style={styles.actionErrorBox}>
-            <Ionicons name="alert-circle-outline" size={16} color={Colors.light.danger} />
+            <Ionicons name="alert-circle-outline" size={16} color={theme.danger} />
             <Text style={styles.actionErrorText}>{actionError}</Text>
           </View>
         ) : null}
@@ -227,12 +233,12 @@ export default function EventDetailScreen() {
         <View style={styles.infoGrid}>
           <View style={styles.infoItem}>
             <View style={styles.infoIcon}>
-              <Ionicons name="calendar-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="calendar-outline" size={18} color={theme.tint} />
             </View>
             <View>
-              <Text style={styles.infoLabel}>Дата</Text>
+              <Text style={styles.infoLabel}>{t("event.date")}</Text>
               <Text style={styles.infoValue}>
-                {startDate.toLocaleDateString("ru-RU", {
+                {startDate.toLocaleDateString(locale, {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
@@ -243,17 +249,17 @@ export default function EventDetailScreen() {
 
           <View style={styles.infoItem}>
             <View style={styles.infoIcon}>
-              <Ionicons name="time-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="time-outline" size={18} color={theme.tint} />
             </View>
             <View>
-              <Text style={styles.infoLabel}>Время</Text>
+              <Text style={styles.infoLabel}>{t("event.time")}</Text>
               <Text style={styles.infoValue}>
-                {startDate.toLocaleTimeString("ru-RU", {
+                {startDate.toLocaleTimeString(locale, {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}{" "}
                 -{" "}
-                {endDate.toLocaleTimeString("ru-RU", {
+                {endDate.toLocaleTimeString(locale, {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
@@ -264,10 +270,10 @@ export default function EventDetailScreen() {
           {event.address && (
             <View style={styles.infoItem}>
               <View style={styles.infoIcon}>
-              <Ionicons name="location-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="location-outline" size={18} color={theme.tint} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.infoLabel}>Место</Text>
+              <Text style={styles.infoLabel}>{t("event.place")}</Text>
               <Text style={styles.infoValue}>{event.address}</Text>
             </View>
           </View>
@@ -275,12 +281,14 @@ export default function EventDetailScreen() {
 
           <View style={styles.infoItem}>
             <View style={styles.infoIcon}>
-              <Ionicons name="people-outline" size={18} color={Colors.light.tint} />
+              <Ionicons name="people-outline" size={18} color={theme.tint} />
             </View>
             <View>
-              <Text style={styles.infoLabel}>Участники</Text>
+              <Text style={styles.infoLabel}>{t("event.participants")}</Text>
               <Text style={styles.infoValue}>
-                {participants ? participants.length : 0} участников
+                {participants && participants.length === 1
+                  ? t("event.oneParticipant")
+                  : t("event.participantsCount", { count: participants ? participants.length : 0 })}
               </Text>
             </View>
           </View>
@@ -288,26 +296,33 @@ export default function EventDetailScreen() {
 
         {participants && participants.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Участники</Text>
-            <Text style={styles.participantsText}>
+            <Text style={styles.sectionTitle}>{t("event.participants")}</Text>
+            <View style={styles.participantsWrap}>
               {participants
-                .map((p: any) => p.name)
-                .filter(Boolean)
-                .join(", ")}
-            </Text>
+                .filter((p: any) => p.name)
+                .map((p: any) => (
+                  <View key={p.id} style={styles.participantChip}>
+                    <View style={styles.participantAvatar}>
+                      <Text style={styles.participantInitial}>
+                        {String(p.name).trim().charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={styles.participantName}>{p.name}</Text>
+                  </View>
+                ))}
+            </View>
           </View>
         ) : null}
 
         {tasks && (
+          <Enter delay={70}>
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Задания</Text>
+            <Text style={styles.sectionTitle}>{t("event.tasks")}</Text>
             {tasks.length === 0 ? (
               <View style={styles.emptyTasks}>
-                <Ionicons name="list-outline" size={36} color={Colors.light.tabIconDefault} />
-                <Text style={styles.emptyTasksTitle}>Заданий пока нет</Text>
-                <Text style={styles.emptyTasksSubtitle}>
-                  Организатор еще не добавил задания для этого события.
-                </Text>
+                <Ionicons name="list-outline" size={36} color={theme.tabIconDefault} />
+                <Text style={styles.emptyTasksTitle}>{t("task.noTasksYet")}</Text>
+                <Text style={styles.emptyTasksSubtitle}>{t("event.noTasksSubtitle")}</Text>
                 {user?.isAdmin && (
                   <Pressable
                     style={[styles.createTaskButton, creatingDefaultTask && styles.createTaskButtonDisabled]}
@@ -319,7 +334,7 @@ export default function EventDetailScreen() {
                     ) : (
                       <>
                         <Ionicons name="add" size={18} color="#fff" />
-                        <Text style={styles.createTaskButtonText}>Создать задание</Text>
+                        <Text style={styles.createTaskButtonText}>{t("event.createTask")}</Text>
                       </>
                     )}
                   </Pressable>
@@ -329,9 +344,9 @@ export default function EventDetailScreen() {
               <>
                 {!isJoined && (
                   <View style={styles.joinHint}>
-                    <Ionicons name="information-circle-outline" size={16} color={Colors.light.textSecondary} />
+                    <Ionicons name="information-circle-outline" size={16} color={theme.textSecondary} />
                     <Text style={styles.joinHintText}>
-                      {isPast ? "Событие завершено. Участие недоступно." : "Чтобы отправить отчет, нажмите «Участвовать»"}
+                      {isPast ? t("event.endedNote") : t("event.joinToReportHint")}
                     </Text>
                   </View>
                 )}
@@ -339,7 +354,7 @@ export default function EventDetailScreen() {
                   <View key={task.id} style={styles.taskCard}>
                     <View style={styles.taskHeader}>
                       <View style={styles.taskIconContainer}>
-                        <Ionicons name="checkbox-outline" size={18} color={Colors.light.tint} />
+                        <Ionicons name="checkbox-outline" size={18} color={theme.tint} />
                       </View>
                       <View style={styles.taskContent}>
                         <Text style={styles.taskTitle}>{task.title}</Text>
@@ -348,14 +363,14 @@ export default function EventDetailScreen() {
                         </Text>
                       </View>
                       <View style={styles.taskPointsBadge}>
-                        <Ionicons name="star" size={12} color={Colors.light.accent} />
+                        <Ionicons name="star" size={12} color={theme.accent} />
                         <Text style={styles.taskPointsText}>{task.points}</Text>
                       </View>
                     </View>
                 {isJoined &&
                   (!reportsByTaskId.has(task.id) ||
                     reportsByTaskId.get(task.id)?.moderationStatus === "rejected") && (
-                  <Pressable
+                  <AnimatedPressable
                     style={styles.reportButton}
                     onPress={() => {
                       if (!user) {
@@ -365,23 +380,23 @@ export default function EventDetailScreen() {
                           router.push(`/report/${event.id}/${task.id}`);
                         }}
                       >
-                    <Ionicons name="document-text-outline" size={16} color={Colors.light.tint} />
+                    <Ionicons name="document-text-outline" size={16} color={theme.tint} />
                     <Text style={styles.reportButtonText}>
                       {reportsByTaskId.get(task.id)?.moderationStatus === "rejected"
-                        ? "Отправить заново"
-                        : "Отправить отчет"}
+                        ? t("event.resubmit")
+                        : t("event.sendReport")}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 )}
                 {isJoined &&
                   reportsByTaskId.has(task.id) &&
                   reportsByTaskId.get(task.id)?.moderationStatus !== "rejected" && (
                     <View style={styles.reportedBadge}>
-                      <Ionicons name="checkmark-circle" size={16} color={Colors.light.success} />
+                      <Ionicons name="checkmark-circle" size={16} color={theme.success} />
                       <Text style={styles.reportedText}>
                         {reportsByTaskId.get(task.id)?.moderationStatus === "approved"
-                          ? "Отчет одобрен"
-                          : "Отчет отправлен"}
+                          ? t("event.reportApproved")
+                          : t("event.reportSent")}
                       </Text>
                     </View>
                   )}
@@ -390,6 +405,7 @@ export default function EventDetailScreen() {
           </>
             )}
           </View>
+          </Enter>
         )}
       </ScrollView>
 
@@ -397,39 +413,37 @@ export default function EventDetailScreen() {
         {!user ? (
           isPast ? (
             <View style={[styles.joinButton, styles.joinButtonDisabled]}>
-              <Text style={styles.joinButtonText}>Событие завершено</Text>
+              <Text style={styles.joinButtonText}>{t("event.completed")}</Text>
             </View>
           ) : (
-            <Pressable
+            <AnimatedPressable
               style={styles.joinButton}
               onPress={() => router.push("/auth")}
             >
-              <Text style={styles.joinButtonText}>Войти, чтобы участвовать</Text>
-            </Pressable>
+              <Text style={styles.joinButtonText}>{t("event.signInToJoin")}</Text>
+            </AnimatedPressable>
           )
         ) : isJoined ? (
-          <Pressable
+          <AnimatedPressable
             style={[styles.joinButton, styles.leaveButton]}
             onPress={() => leaveMutation.mutate()}
             disabled={leaveMutation.isPending}
           >
             {leaveMutation.isPending ? (
-              <ActivityIndicator size="small" color={Colors.light.danger} />
+              <ActivityIndicator size="small" color={theme.danger} />
             ) : (
               <>
-                <Ionicons name="exit-outline" size={18} color={Colors.light.danger} />
-                <Text style={[styles.joinButtonText, styles.leaveButtonText]}>
-                  Покинуть событие
-                </Text>
+                <Ionicons name="exit-outline" size={18} color={theme.danger} />
+                <Text style={[styles.joinButtonText, styles.leaveButtonText]}>{t("event.leave")}</Text>
               </>
             )}
-          </Pressable>
+          </AnimatedPressable>
         ) : isPast ? (
           <View style={[styles.joinButton, styles.joinButtonDisabled]}>
-            <Text style={styles.joinButtonText}>Событие завершено</Text>
+            <Text style={styles.joinButtonText}>{t("event.completed")}</Text>
           </View>
         ) : (
-          <Pressable
+          <AnimatedPressable
             style={styles.joinButton}
             onPress={() => joinMutation.mutate()}
             disabled={joinMutation.isPending}
@@ -439,20 +453,20 @@ export default function EventDetailScreen() {
             ) : (
               <>
                 <Ionicons name="hand-left-outline" size={18} color="#fff" />
-                <Text style={styles.joinButtonText}>Участвовать</Text>
+                <Text style={styles.joinButtonText}>{t("event.join")}</Text>
               </>
             )}
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   center: {
     alignItems: "center",
@@ -461,7 +475,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     textAlign: "center",
     paddingHorizontal: 24,
   },
@@ -470,7 +484,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
   },
   retryButtonText: {
     color: "#fff",
@@ -481,7 +495,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.dangerLight,
+    backgroundColor: theme.dangerLight,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -491,22 +505,51 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
   },
-  participantsText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
-    lineHeight: 20,
+  participantsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  participantChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: theme.surface,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 999,
+    paddingLeft: 4,
+    paddingRight: 10,
+    paddingVertical: 4,
+  },
+  participantAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: theme.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  participantInitial: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: theme.scheme === "dark" ? theme.tabIconSelected : theme.tint,
+  },
+  participantName: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: theme.text,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -518,7 +561,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   content: {
@@ -532,7 +575,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 24,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
@@ -541,24 +584,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
   },
   categoryText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.tint,
+    color: theme.scheme === "dark" ? theme.tabIconSelected : theme.tint,
   },
   title: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
     marginBottom: 8,
   },
   description: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     lineHeight: 20,
     textAlign: "center",
     marginBottom: 20,
@@ -570,30 +613,30 @@ const styles = StyleSheet.create({
   infoItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     gap: 10,
   },
   infoIcon: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
   },
   infoLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   infoValue: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.text,
+    color: theme.text,
   },
   section: {
     marginBottom: 20,
@@ -601,27 +644,27 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 10,
   },
   emptyTasks: {
     alignItems: "center",
     paddingVertical: 16,
     gap: 6,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   emptyTasksTitle: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   emptyTasksSubtitle: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     textAlign: "center",
     paddingHorizontal: 16,
   },
@@ -630,7 +673,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -648,7 +691,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.light.surfaceSecondary,
+    backgroundColor: theme.surfaceSecondary,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -658,15 +701,15 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   taskCard: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   taskHeader: {
     flexDirection: "row",
@@ -676,7 +719,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -687,19 +730,19 @@ const styles = StyleSheet.create({
   taskTitle: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
   },
   taskDescription: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginTop: 2,
   },
   taskPointsBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    backgroundColor: Colors.light.warningLight,
+    backgroundColor: theme.warningLight,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -707,7 +750,7 @@ const styles = StyleSheet.create({
   taskPointsText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.warning,
+    color: theme.warning,
   },
   reportButton: {
     flexDirection: "row",
@@ -717,12 +760,12 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
   },
   reportButtonText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.tint,
+    color: theme.tint,
   },
   reportedBadge: {
     flexDirection: "row",
@@ -732,12 +775,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: Colors.light.successLight,
+    backgroundColor: theme.successLight,
   },
   reportedText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.success,
+    color: theme.success,
   },
   bottomBar: {
     position: "absolute",
@@ -746,16 +789,16 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: theme.border,
   },
   joinButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 12,
     paddingVertical: 14,
   },
@@ -768,9 +811,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
   leaveButton: {
-    backgroundColor: Colors.light.dangerLight,
+    backgroundColor: theme.dangerLight,
   },
   leaveButtonText: {
-    color: Colors.light.danger,
+    color: theme.danger,
   },
 });

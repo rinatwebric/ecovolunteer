@@ -5,6 +5,8 @@ import { getCurrentMonthKey, getCurrentWeekKey } from "./date-keys";
 import { queryClient } from "./query-client";
 import { getDb, genId } from "./demo/store";
 import { demoCredentials, getDemoUserId, setDemoUserId, DEMO_ACCOUNTS } from "./demo/session";
+import { getCurrentLanguage, tCurrent } from "./i18n";
+import { usePreferences } from "./preferences";
 
 interface AuthUser {
   id: string;
@@ -47,8 +49,8 @@ const isSameUser = (a: AuthUser | null, b: AuthUser | null): boolean =>
 const mapAuthUser = (data: any): AuthUser => ({
   id: data.id,
   username: data.username,
-  name: data.name,
-  city: data.city,
+  name: getCurrentLanguage() === "ru" && data.name_ru ? data.name_ru : data.name,
+  city: getCurrentLanguage() === "ru" && data.city_ru ? data.city_ru : data.city,
   avatarUrl: data.avatar_url,
   pointsTotal: data.points_total ?? 0,
   // Stored week/month points belong to the period in week_key/month_key;
@@ -59,6 +61,7 @@ const mapAuthUser = (data: any): AuthUser => ({
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { language } = usePreferences();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -100,6 +103,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Demo profile name/city have language twins — re-map on switch.
+  useEffect(() => {
+    if (user) void refreshUser();
+  }, [language, refreshUser, user]);
+
   useEffect(() => {
     refreshUser().finally(() => setIsLoading(false));
     if (isDemoMode) return;
@@ -117,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const expected = demoCredentials.get(email);
         const profile = getDb().profiles.find((p) => p.username === email);
         if (!profile || expected !== password) {
-          throw new Error("Неверный email или пароль (демо-режим)");
+          throw new Error(tCurrent("error.invalidDemoCredentials"));
         }
         setDemoUserId(profile.id);
         queryClient.clear();
@@ -130,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
       });
       if (error) {
-        throw new Error(error.message || "Не удалось войти");
+        throw new Error(error.message || tCurrent("error.loginFailed"));
       }
       queryClient.clear();
       await refreshUser();
@@ -143,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isDemoMode) {
         const db = getDb();
         if (db.profiles.some((p) => p.username === email)) {
-          throw new Error("Пользователь с таким email уже зарегистрирован");
+          throw new Error(tCurrent("error.emailTaken"));
         }
         const profile = {
           id: genId("demo-user"),
@@ -172,19 +180,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
       });
       if (error) {
-        throw new Error(error.message || "Не удалось зарегистрироваться");
+        throw new Error(error.message || tCurrent("error.registerFailed"));
       }
       const userId = data.user?.id;
       if (!userId) {
-        throw new Error("Не удалось создать пользователя");
+        throw new Error(tCurrent("error.createUserFailed"));
       }
       // With "confirm email" enabled there is no session yet: the profile
       // row is created by the auth trigger (see supabase/schema.sql) and
       // inserting it here would be rejected by RLS.
       if (!data.session?.access_token) {
-        throw new Error(
-          "Аккаунт создан. Подтвердите email по ссылке из письма, затем войдите."
-        );
+        throw new Error(tCurrent("error.confirmEmail"));
       }
       const { error: profileError } = await supabase
         .from("profiles")
@@ -198,7 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           { onConflict: "id" }
         );
       if (profileError) {
-        throw new Error(profileError.message || "Не удалось создать профиль");
+        throw new Error(profileError.message || tCurrent("error.createProfileFailed"));
       }
       queryClient.clear();
       await refreshUser();
@@ -221,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginAsDemo = useCallback(
     async (role: "user" | "admin") => {
       if (!isDemoMode) {
-        throw new Error("Демо-вход доступен только в демо-режиме");
+        throw new Error(tCurrent("error.demoLoginOnlyDemo"));
       }
       setDemoUserId(role === "admin" ? DEMO_ACCOUNTS.admin.id : DEMO_ACCOUNTS.volunteer.id);
       queryClient.clear();
@@ -240,6 +246,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth должен использоваться внутри AuthProvider");
+  if (!ctx) throw new Error(tCurrent("error.useAuthProvider"));
   return ctx;
 }

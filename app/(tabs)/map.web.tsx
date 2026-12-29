@@ -13,7 +13,8 @@ import {
   useMap,
 } from "react-leaflet";
 import * as L from "leaflet";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { api } from "@/lib/api";
 
 type EventPoint = {
@@ -82,6 +83,8 @@ function CenterOnLocation({ location }: { location: [number, number] | null }) {
 }
 
 export default function MapScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   configureLeafletIcons();
 
   const [selectedEvent, setSelectedEvent] = useState<EventPoint | null>(null);
@@ -143,16 +146,16 @@ export default function MapScreen() {
       <View style={styles.header}>
         <View style={styles.logoContainer}>
           <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={Colors.light.tint} />
+            <Ionicons name="leaf" size={20} color={theme.tint} />
           </View>
-          <Text style={styles.logoText}>Эковолонтер</Text>
+          <Text style={styles.logoText}>{t("app.name")}</Text>
         </View>
-        <Text style={styles.headerTitle}>Карта событий</Text>
+        <Text style={styles.headerTitle}>{t("map.title")}</Text>
       </View>
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.tint} />
+          <ActivityIndicator size="large" color={theme.tint} />
         </View>
       ) : (
         <View style={styles.mapWrap}>
@@ -163,8 +166,8 @@ export default function MapScreen() {
             scrollWheelZoom
           >
             <TileLayer
-              attribution='&copy; OpenStreetMap contributors'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution={theme.scheme === "dark" ? "&copy; OpenStreetMap contributors &copy; CARTO" : "&copy; OpenStreetMap contributors"}
+              url={theme.scheme === "dark" ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
             />
             <FitBounds points={points} enabled={!userLocation} />
             <CenterOnLocation location={userLocation} />
@@ -188,15 +191,13 @@ export default function MapScreen() {
                     <Pressable
                       onPress={() => router.push(`/event/${event.id}`)}
                       style={{
-                        backgroundColor: Colors.light.tint,
+                        backgroundColor: theme.tint,
                         padding: 8,
                         borderRadius: 8,
                         alignItems: "center",
                       }}
                     >
-                      <Text style={{ color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
-                        Подробнее
-                      </Text>
+                      <Text style={{ color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" }}>{t("common.details")}</Text>
                     </Pressable>
                   </div>
                 </Popup>
@@ -208,19 +209,19 @@ export default function MapScreen() {
 
       <Pressable style={styles.locationButton} onPress={requestUserLocation} disabled={isLocating}>
         {isLocating ? (
-          <ActivityIndicator size="small" color={Colors.light.text} />
+          <ActivityIndicator size="small" color={theme.text} />
         ) : (
-          <Ionicons name="locate" size={18} color={Colors.light.text} />
+          <Ionicons name="locate" size={18} color={theme.text} />
         )}
       </Pressable>
 
       {locError && (
         <View style={styles.locationNotice}>
-          <Ionicons name="alert-circle-outline" size={16} color={Colors.light.textSecondary} />
+          <Ionicons name="alert-circle-outline" size={16} color={theme.textSecondary} />
           <Text style={styles.locationNoticeText}>
             {locError === "no_geolocation"
-              ? "Геолокация недоступна в браузере."
-              : "Не удалось определить местоположение."}
+              ? t("map.browserNoGeolocation")
+              : t("map.locationFailed")}
           </Text>
         </View>
       )}
@@ -228,7 +229,7 @@ export default function MapScreen() {
       {selectedEvent && (
         <View style={styles.selectedCard}>
           <Pressable style={styles.selectedCardClose} onPress={() => setSelectedEvent(null)}>
-            <Ionicons name="close" size={20} color={Colors.light.textSecondary} />
+            <Ionicons name="close" size={20} color={theme.textSecondary} />
           </Pressable>
           <Text style={styles.selectedCardTitle}>{selectedEvent.title}</Text>
           <Text style={styles.selectedCardAddress}>
@@ -241,25 +242,25 @@ export default function MapScreen() {
               setSelectedEvent(null);
             }}
           >
-            <Text style={styles.selectedCardButtonText}>Подробнее</Text>
+            <Text style={styles.selectedCardButtonText}>{t("common.details")}</Text>
           </Pressable>
         </View>
       )}
 
       {!isLoading && (!events || events.length === 0) && (
         <View style={styles.emptyState}>
-          <Ionicons name="map-outline" size={28} color={Colors.light.textSecondary} />
-          <Text style={styles.emptyText}>Пока нет событий с координатами.</Text>
+          <Ionicons name="map-outline" size={28} color={theme.textSecondary} />
+          <Text style={styles.emptyText}>{t("map.emptyNoCoordinates")}</Text>
         </View>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   header: {
     paddingHorizontal: 20,
@@ -275,20 +276,20 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Colors.light.tintLight,
+    backgroundColor: theme.tintLight,
     alignItems: "center",
     justifyContent: "center",
   },
   logoText: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.tint,
+    color: theme.tint,
     marginTop: 6,
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   center: {
@@ -303,13 +304,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   emptyState: {
     position: "absolute",
     right: 20,
     bottom: 20,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -317,19 +318,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   emptyText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
   selectedCard: {
     position: "absolute",
     left: 20,
     right: 20,
     bottom: 24,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 16,
     padding: 16,
     shadowColor: "#000",
@@ -346,17 +347,17 @@ const styles = StyleSheet.create({
   selectedCardTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 4,
   },
   selectedCardAddress: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 12,
   },
   selectedCardButton: {
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: "center",
@@ -370,14 +371,14 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 24,
     bottom: 104,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 999,
     width: 44,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
     left: 24,
     right: 24,
     bottom: 164,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -397,11 +398,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
   },
   locationNoticeText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.textSecondary,
+    color: theme.textSecondary,
   },
 });

@@ -9,11 +9,12 @@ import {
 import * as FileSystem from "expo-file-system";
 import { Platform } from "react-native";
 import { decode } from "base64-arraybuffer";
+import { tCurrent } from "./i18n";
 
 const requireUserId = async (): Promise<string> => {
   const { data } = await supabase.auth.getUser();
   const userId = data.user?.id;
-  if (!userId) throw new Error("Пользователь не авторизован");
+  if (!userId) throw new Error(tCurrent("error.notAuthorized"));
   return userId;
 };
 
@@ -223,7 +224,7 @@ export const supabaseApi = {
       .maybeSingle();
     if (participationError) throw participationError;
     if (!participation) {
-      throw new Error("Сначала присоединитесь к событию, чтобы отправить отчет");
+      throw new Error(tCurrent("error.joinFirst"));
     }
 
     const { data: task, error: taskError } = await supabase
@@ -233,7 +234,7 @@ export const supabaseApi = {
       .single();
     if (taskError) throw taskError;
     if (task.event_id !== form.eventId) {
-      throw new Error("Задание не принадлежит этому событию");
+      throw new Error(tCurrent("error.taskNotBelong"));
     }
 
     const { data: existingRows } = await supabase
@@ -244,7 +245,7 @@ export const supabaseApi = {
       .limit(1);
     const existing = existingRows?.[0];
     if (existing && existing.moderation_status !== "rejected") {
-      throw new Error("Отчет по этому заданию уже отправлен");
+      throw new Error(tCurrent("error.reportAlreadySent"));
     }
     if (existing) {
       // Resubmit after rejection: reset the same row to pending.
@@ -283,7 +284,7 @@ export const supabaseApi = {
       .single();
     if (error) {
       if ((error as any)?.code === "23505") {
-        throw new Error("Отчет по этому заданию уже отправлен");
+        throw new Error(tCurrent("error.reportAlreadySent"));
       }
       throw error;
     }
@@ -359,19 +360,19 @@ export const supabaseApi = {
     // changes per branch; the row is mapped to a common shape below.
     let query: any = supabase
       .from("profiles")
-      .select("id,name,points_total")
+      .select("id,name,points_total,avatar_url")
       .order("points_total", { ascending: false });
 
     if (period === "week") {
       query = supabase
         .from("profiles")
-        .select("id,name,points_week,week_key")
+        .select("id,name,points_week,week_key,avatar_url")
         .eq("week_key", weekKey)
         .order("points_week", { ascending: false });
     } else if (period === "month") {
       query = supabase
         .from("profiles")
-        .select("id,name,points_month,month_key")
+        .select("id,name,points_month,month_key,avatar_url")
         .eq("month_key", monthKey)
         .order("points_month", { ascending: false });
     }
@@ -382,6 +383,7 @@ export const supabaseApi = {
     return (data ?? []).map((row: any) => ({
       id: row.id,
       name: row.name,
+      avatarUrl: row.avatar_url ?? null,
       points:
         period === "week"
           ? row.points_week
@@ -449,13 +451,13 @@ export const supabaseApi = {
 
     const { error: taskError } = await supabase.from("tasks").insert({
       event_id: row.id,
-      title: "Отчет об участии",
-      description: "Сделайте фото и коротко опишите, что было сделано.",
+      title: tCurrent("task.participationReport.title"),
+      description: tCurrent("task.participationReport.description"),
       points: 10,
     });
     if (taskError) {
       throw new Error(
-        `Событие создано, но задание по умолчанию не добавилось: ${taskError.message}`
+        tCurrent("error.eventCreatedTaskFailed", { detail: taskError.message })
       );
     }
 
@@ -501,19 +503,19 @@ export const supabaseApi = {
       .from("tasks")
       .select("id")
       .eq("event_id", data.eventId)
-      .eq("title", "Отчет об участии")
+      .in("title", [tCurrent("task.participationReport.title"), "Participation report"])
       .limit(1);
     if (existingDefaultError) throw existingDefaultError;
     if (!existingDefault || existingDefault.length === 0) {
       const { error: defaultTaskError } = await supabase.from("tasks").insert({
         event_id: data.eventId,
-        title: "Отчет об участии",
-        description: "Сделайте фото и коротко опишите, что было сделано.",
+        title: tCurrent("task.participationReport.title"),
+        description: tCurrent("task.participationReport.description"),
         points: 10,
       });
       if (defaultTaskError) {
         throw new Error(
-          `Задание создано, но задание по умолчанию не добавилось: ${defaultTaskError.message}`
+          tCurrent("error.taskCreatedTaskFailed", { detail: defaultTaskError.message })
         );
       }
     }
@@ -540,7 +542,7 @@ export const supabaseApi = {
       .limit(1);
     if (reportsError) throw reportsError;
     if (reports && reports.length > 0) {
-      throw new Error("Нельзя удалить задание: по нему уже есть отправленные отчеты");
+      throw new Error(tCurrent("error.deleteTaskHasReports"));
     }
     const { error } = await supabase.from("tasks").delete().eq("id", id);
     if (error) throw error;
@@ -557,7 +559,7 @@ export const supabaseApi = {
     if (status) query = query.eq("moderation_status", status);
     const { data, error } = await query;
     if (error) {
-      throw new Error(error.message || "Не удалось загрузить отчеты");
+      throw new Error(error.message || tCurrent("error.loadReportsFailed"));
     }
     return (data ?? []).map((row: any) => ({
       id: row.id,

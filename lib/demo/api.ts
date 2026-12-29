@@ -8,6 +8,7 @@ import {
 import { getDb, genId } from "./store";
 import { getDemoUserId } from "./session";
 import type { EventRow, ParticipationRow, ProfileRow, ReportRow, TaskRow } from "./seed";
+import { getCurrentLanguage, tCurrent } from "../i18n";
 
 /**
  * Demo implementation of the same `api` surface as lib/api.supabase.ts.
@@ -19,20 +20,50 @@ import type { EventRow, ParticipationRow, ProfileRow, ReportRow, TaskRow } from 
 
 const requireUserId = (): string => {
   const userId = getDemoUserId();
-  if (!userId) throw new Error("Пользователь не авторизован");
+  if (!userId) throw new Error(tCurrent("error.notAuthorized"));
   return userId;
 };
 
+/** Demo rows carry English canonical text plus an optional Russian twin. */
+const pickRu = (en: string, ru?: string): string =>
+  getCurrentLanguage() === "ru" && ru ? ru : en;
+
+const pickRuNullable = (en: string | null, ru?: string | null): string | null =>
+  getCurrentLanguage() === "ru" && ru ? ru : en;
+
+const mapProfileName = (row: ProfileRow): string => pickRu(row.name, row.name_ru);
+
+const mapEventTitle = (row: EventRow): string => pickRu(row.title, row.title_ru);
+
+const PARTICIPATION_REPORT_TITLE_EN = "Participation report";
+const PARTICIPATION_REPORT_TITLE_RU = "Отчет об участии";
+
+const isParticipationReport = (row: TaskRow): boolean =>
+  row.is_participation_report === true ||
+  row.title === PARTICIPATION_REPORT_TITLE_EN ||
+  row.title_ru === PARTICIPATION_REPORT_TITLE_RU;
+
+const makeParticipationReportTask = (eventId: string): TaskRow => ({
+  id: genId("task"),
+  event_id: eventId,
+  title: PARTICIPATION_REPORT_TITLE_EN,
+  title_ru: PARTICIPATION_REPORT_TITLE_RU,
+  description: "Take a photo and briefly describe what was done.",
+  description_ru: "Сделайте фото и коротко опишите, что было сделано.",
+  points: 10,
+  is_participation_report: true,
+});
+
 const mapEvent = (row: EventRow) => ({
   id: row.id,
-  title: row.title,
-  description: row.description,
+  title: pickRu(row.title, row.title_ru),
+  description: pickRu(row.description, row.description_ru),
   category: row.category,
   startAt: row.start_at,
   endAt: row.end_at,
   lat: row.lat,
   lng: row.lng,
-  address: row.address,
+  address: pickRuNullable(row.address, row.address_ru),
   imageUrl: row.image_url,
   createdBy: row.created_by,
   createdAt: row.created_at,
@@ -41,9 +72,10 @@ const mapEvent = (row: EventRow) => ({
 const mapTask = (row: TaskRow) => ({
   id: row.id,
   eventId: row.event_id,
-  title: row.title,
-  description: row.description,
+  title: pickRu(row.title, row.title_ru),
+  description: pickRu(row.description, row.description_ru),
   points: row.points,
+  isParticipationReport: isParticipationReport(row),
 });
 
 const mapParticipation = (row: ParticipationRow) => ({
@@ -65,8 +97,10 @@ export const demoApi = {
 
     if (params?.search) {
       const term = params.search.toLowerCase();
-      rows = rows.filter(
-        (e) => e.title.toLowerCase().includes(term) || e.description.toLowerCase().includes(term)
+      rows = rows.filter((e) =>
+        [e.title, e.title_ru, e.description, e.description_ru]
+          .filter(Boolean)
+          .some((text) => text!.toLowerCase().includes(term))
       );
     }
 
@@ -102,7 +136,7 @@ export const demoApi = {
 
   getEvent: async (id: string) => {
     const row = getDb().events.find((e) => e.id === id);
-    if (!row) throw new Error("Событие не найдено");
+    if (!row) throw new Error(tCurrent("event.notFound"));
     return mapEvent(row);
   },
 
@@ -116,7 +150,7 @@ export const demoApi = {
       .participants.filter((p) => p.event_id === eventId && p.status === "joined")
       .map((row) => {
         const profile = findProfile(row.user_id);
-        return { ...mapParticipation(row), name: profile?.name, avatarUrl: profile?.avatar_url };
+        return { ...mapParticipation(row), name: profile ? mapProfileName(profile) : undefined, avatarUrl: profile?.avatar_url };
       }),
 
   getMyParticipation: async (eventId: string) => {
@@ -148,7 +182,7 @@ export const demoApi = {
   leaveEvent: async (eventId: string) => {
     const userId = requireUserId();
     const row = getDb().participants.find((p) => p.event_id === eventId && p.user_id === userId);
-    if (!row) throw new Error("Запись об участии не найдена");
+    if (!row) throw new Error(tCurrent("error.participationNotFound"));
     row.status = "left";
     return mapParticipation(row);
   },
@@ -168,22 +202,23 @@ export const demoApi = {
       (p) => p.event_id === form.eventId && p.user_id === userId && p.status === "joined"
     );
     if (!participation) {
-      throw new Error("Сначала присоединитесь к событию, чтобы отправить отчет");
+      throw new Error(tCurrent("error.joinFirst"));
     }
 
     const task = db.tasks.find((t) => t.id === form.taskId);
-    if (!task) throw new Error("Задание не найдено");
+    if (!task) throw new Error(tCurrent("error.taskNotFound"));
     if (task.event_id !== form.eventId) {
-      throw new Error("Задание не принадлежит этому событию");
+      throw new Error(tCurrent("error.taskNotBelong"));
     }
 
     const existing = db.reports.find((r) => r.user_id === userId && r.task_id === form.taskId);
     if (existing && existing.moderation_status !== "rejected") {
-      throw new Error("Отчет по этому заданию уже отправлен");
+      throw new Error(tCurrent("error.reportAlreadySent"));
     }
     if (existing) {
       // Resubmit after rejection: reset the same row to pending.
       existing.comment = form.comment || "";
+      existing.comment_ru = form.comment || "";
       existing.photo_urls = form.photoUrls;
       existing.geo_lat = form.geoLat ?? null;
       existing.geo_lng = form.geoLng ?? null;
@@ -201,6 +236,7 @@ export const demoApi = {
       event_id: form.eventId,
       task_id: form.taskId,
       comment: form.comment || "",
+      comment_ru: form.comment || "",
       photo_urls: form.photoUrls,
       geo_lat: form.geoLat ?? null,
       geo_lng: form.geoLng ?? null,
@@ -224,7 +260,7 @@ export const demoApi = {
         id: row.id,
         taskId: row.task_id,
         moderationStatus: row.moderation_status,
-        moderationReason: row.moderation_reason,
+        moderationReason: pickRuNullable(row.moderation_reason, row.moderation_reason_ru),
         createdAt: row.created_at,
       }));
   },
@@ -238,7 +274,7 @@ export const demoApi = {
       id: row.id,
       taskId: row.task_id,
       moderationStatus: row.moderation_status,
-      moderationReason: row.moderation_reason,
+      moderationReason: pickRuNullable(row.moderation_reason, row.moderation_reason_ru),
       createdAt: row.created_at,
     };
   },
@@ -252,14 +288,21 @@ export const demoApi = {
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((row) => ({
         id: row.id,
-        comment: row.comment,
+        comment: pickRu(row.comment, row.comment_ru),
         photoUrls: row.photo_urls,
         moderationStatus: row.moderation_status,
-        moderationReason: row.moderation_reason,
+        moderationReason: pickRuNullable(row.moderation_reason, row.moderation_reason_ru),
         pointsAwarded: row.points_awarded,
         createdAt: row.created_at,
-        eventTitle: db.events.find((e) => e.id === row.event_id)?.title,
-        taskTitle: db.tasks.find((t) => t.id === row.task_id)?.title,
+        eventTitle: db.events.find((e) => e.id === row.event_id)
+          ? mapEventTitle(db.events.find((e) => e.id === row.event_id)!)
+          : undefined,
+        taskTitle: db.tasks.find((tk) => tk.id === row.task_id)
+          ? pickRu(
+              db.tasks.find((tk) => tk.id === row.task_id)!.title,
+              db.tasks.find((tk) => tk.id === row.task_id)!.title_ru
+            )
+          : undefined,
         taskPoints: db.tasks.find((t) => t.id === row.task_id)?.points,
       }));
   },
@@ -281,7 +324,8 @@ export const demoApi = {
 
     return profiles.map((row) => ({
       id: row.id,
-      name: row.name,
+      name: mapProfileName(row),
+      avatarUrl: row.avatar_url,
       points:
         period === "week" ? row.points_week : period === "month" ? row.points_month : row.points_total,
     }));
@@ -290,16 +334,22 @@ export const demoApi = {
   updateProfile: async (data: { name?: string; city?: string }) => {
     const userId = requireUserId();
     const profile = findProfile(userId);
-    if (!profile) throw new Error("Профиль не найден");
-    if (data.name !== undefined) profile.name = data.name;
-    if (data.city !== undefined) profile.city = data.city;
+    if (!profile) throw new Error(tCurrent("error.profileNotFound"));
+    if (data.name !== undefined) {
+      profile.name = data.name;
+      profile.name_ru = data.name;
+    }
+    if (data.city !== undefined) {
+      profile.city = data.city;
+      profile.city_ru = data.city;
+    }
     return profile;
   },
 
   uploadAvatar: async (uri: string) => {
     const userId = requireUserId();
     const profile = findProfile(userId);
-    if (!profile) throw new Error("Профиль не найден");
+    if (!profile) throw new Error(tCurrent("error.profileNotFound"));
     profile.avatar_url = uri;
     return profile;
   },
@@ -316,39 +366,39 @@ export const demoApi = {
     const row: EventRow = {
       id: genId("event"),
       title: data.title,
+      title_ru: data.title,
       description: data.description,
+      description_ru: data.description,
       category: data.category,
       start_at: data.startAt,
       end_at: data.endAt,
       lat: data.lat,
       lng: data.lng,
       address: data.address,
+      address_ru: data.address,
       image_url: data.imageUrl ?? null,
       created_by: userId,
       created_at: new Date().toISOString(),
     };
     db.events.push(row);
-    db.tasks.push({
-      id: genId("task"),
-      event_id: row.id,
-      title: "Отчет об участии",
-      description: "Сделайте фото и коротко опишите, что было сделано.",
-      points: 10,
-    });
+    db.tasks.push(makeParticipationReportTask(row.id));
     return mapEvent(row);
   },
 
   adminUpdateEvent: async (id: string, data: any) => {
     const row = getDb().events.find((e) => e.id === id);
-    if (!row) throw new Error("Событие не найдено");
+    if (!row) throw new Error(tCurrent("event.notFound"));
     row.title = data.title;
+    row.title_ru = data.title;
     row.description = data.description;
+    row.description_ru = data.description;
     row.category = data.category;
     row.start_at = data.startAt;
     row.end_at = data.endAt;
     row.lat = data.lat;
     row.lng = data.lng;
     row.address = data.address;
+    row.address_ru = data.address;
     return mapEvent(row);
   },
 
@@ -367,31 +417,29 @@ export const demoApi = {
       id: genId("task"),
       event_id: data.eventId,
       title: data.title,
+      title_ru: data.title,
       description: data.description,
+      description_ru: data.description,
       points: data.points,
     };
     db.tasks.push(row);
 
     const hasDefault = db.tasks.some(
-      (t) => t.event_id === data.eventId && t.title === "Отчет об участии"
+      (tk) => tk.event_id === data.eventId && isParticipationReport(tk)
     );
     if (!hasDefault) {
-      db.tasks.push({
-        id: genId("task"),
-        event_id: data.eventId,
-        title: "Отчет об участии",
-        description: "Сделайте фото и коротко опишите, что было сделано.",
-        points: 10,
-      });
+      db.tasks.push(makeParticipationReportTask(data.eventId));
     }
     return mapTask(row);
   },
 
   adminUpdateTask: async (id: string, data: any) => {
     const row = getDb().tasks.find((t) => t.id === id);
-    if (!row) throw new Error("Задание не найдено");
+    if (!row) throw new Error(tCurrent("error.taskNotFound"));
     row.title = data.title;
+    row.title_ru = data.title;
     row.description = data.description;
+    row.description_ru = data.description;
     row.points = data.points;
     return mapTask(row);
   },
@@ -399,7 +447,7 @@ export const demoApi = {
   adminDeleteTask: async (id: string) => {
     const db = getDb();
     if (db.reports.some((r) => r.task_id === id)) {
-      throw new Error("Нельзя удалить задание: по нему уже есть отправленные отчеты");
+      throw new Error(tCurrent("error.deleteTaskHasReports"));
     }
     db.tasks = db.tasks.filter((t) => t.id !== id);
     return true;
@@ -415,19 +463,26 @@ export const demoApi = {
         userId: row.user_id,
         eventId: row.event_id,
         taskId: row.task_id,
-        comment: row.comment,
+        comment: pickRu(row.comment, row.comment_ru),
         photoUrls: row.photo_urls,
         geoLat: row.geo_lat,
         geoLng: row.geo_lng,
         moderationStatus: row.moderation_status,
-        moderationReason: row.moderation_reason,
+        moderationReason: pickRuNullable(row.moderation_reason, row.moderation_reason_ru),
         pointsAwarded: row.points_awarded,
         createdAt: row.created_at,
-        userName: findProfile(row.user_id)?.name,
-        eventTitle: db.events.find((e) => e.id === row.event_id)?.title,
+        userName: findProfile(row.user_id) ? mapProfileName(findProfile(row.user_id)!) : undefined,
+        eventTitle: db.events.find((e) => e.id === row.event_id)
+          ? mapEventTitle(db.events.find((e) => e.id === row.event_id)!)
+          : undefined,
         eventLat: db.events.find((e) => e.id === row.event_id)?.lat,
         eventLng: db.events.find((e) => e.id === row.event_id)?.lng,
-        taskTitle: db.tasks.find((t) => t.id === row.task_id)?.title,
+        taskTitle: db.tasks.find((tk) => tk.id === row.task_id)
+          ? pickRu(
+              db.tasks.find((tk) => tk.id === row.task_id)!.title,
+              db.tasks.find((tk) => tk.id === row.task_id)!.title_ru
+            )
+          : undefined,
         taskPoints: db.tasks.find((t) => t.id === row.task_id)?.points,
       }));
   },
@@ -436,21 +491,22 @@ export const demoApi = {
     const moderatorId = requireUserId();
     const db = getDb();
     const report = db.reports.find((r) => r.id === id);
-    if (!report) throw new Error("Отчет не найден");
+    if (!report) throw new Error(tCurrent("error.reportNotFound"));
     if (report.user_id === moderatorId) {
-      throw new Error("Нельзя модерировать собственный отчет");
+      throw new Error(tCurrent("error.cannotModerateOwn"));
     }
     if (
       !approve &&
       report.moderation_status === "approved" &&
       (report.points_awarded ?? 0) > 0
     ) {
-      throw new Error("Нельзя отклонить одобренный отчет");
+      throw new Error(tCurrent("error.cannotRejectApproved"));
     }
 
     if (!approve) {
       report.moderation_status = "rejected";
       report.moderation_reason = reason || null;
+      report.moderation_reason_ru = reason || null;
       report.moderated_by = moderatorId;
       report.moderated_at = new Date().toISOString();
       return report;

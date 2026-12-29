@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -17,11 +17,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { Image } from "expo-image";
-import Colors from "@/constants/colors";
+import type { Palette } from "@/constants/colors";
+import { usePreferences } from "@/lib/preferences";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
 export default function ReportScreen() {
+  const { theme, t } = usePreferences();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { eventId, taskId } = useLocalSearchParams<{
     eventId: string;
     taskId: string;
@@ -100,11 +104,11 @@ export default function ReportScreen() {
 
   const handleSubmit = async () => {
     if (alreadyReported) {
-      Alert.alert("Отчет уже отправлен", "Повторная отправка недоступна");
+      Alert.alert(t("report.alreadySentTitle"), t("report.alreadySentMessage"));
       return;
     }
     if (photos.length === 0) {
-      Alert.alert("Нужно", "Добавьте хотя бы одно фото");
+      Alert.alert(t("report.needTitle"), t("report.addPhotoFirst"));
       return;
     }
     setSubmitting(true);
@@ -130,12 +134,12 @@ export default function ReportScreen() {
           router.replace(`/event/${eventId}`);
         }
       } else {
-        Alert.alert("Готово", "Отчёт отправлен на проверку", [
-          { text: "ОК", onPress: () => router.back() },
+        Alert.alert(t("common.done"), t("report.sentMessage"), [
+          { text: t("common.ok"), onPress: () => router.back() },
         ]);
       }
     } catch (err: any) {
-      Alert.alert("Ошибка", err.message || "Не удалось отправить отчёт");
+      Alert.alert(t("common.error"), err.message || t("report.sendFailed"));
     }
     setSubmitting(false);
   };
@@ -147,9 +151,9 @@ export default function ReportScreen() {
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.light.text} />
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Отправка отчёта</Text>
+        <Text style={styles.topBarTitle}>{t("report.title")}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -162,28 +166,28 @@ export default function ReportScreen() {
       >
         {isRejectedReport && (
           <View style={styles.rejectedBanner}>
-            <Ionicons name="alert-circle" size={18} color={Colors.light.danger} />
+            <Ionicons name="alert-circle" size={18} color={theme.danger} />
             <Text style={styles.rejectedText}>
-              Отчет отклонен
+              {t("report.rejectedTitle")}
               {existingReport.moderationReason
                 ? `: ${existingReport.moderationReason}`
                 : ""}
-              . Можно отправить заново.
+              {t("report.rejectedSuffix")}
             </Text>
           </View>
         )}
         {alreadyReported && (
           <View style={styles.reportedBanner}>
-            <Ionicons name="checkmark-circle" size={18} color={Colors.light.success} />
+            <Ionicons name="checkmark-circle" size={18} color={theme.success} />
             <Text style={styles.reportedText}>
               {existingReport.moderationStatus === "approved"
-                ? "Отчет по этому заданию одобрен."
-                : "Отчет по этому заданию уже отправлен."}
+                ? t("report.approvedForTask")
+                : t("report.alreadyForTask")}
             </Text>
           </View>
         )}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Фото (1–3)</Text>
+          <Text style={styles.sectionTitle}>{t("report.photosTitle")}</Text>
           <View style={styles.photosRow}>
             {photos.map((uri, i) => (
               <View key={i} style={styles.photoContainer}>
@@ -192,20 +196,20 @@ export default function ReportScreen() {
                   style={styles.removePhoto}
                   onPress={() => removePhoto(i)}
                 >
-                  <Ionicons name="close-circle" size={22} color={Colors.light.danger} />
+                  <Ionicons name="close-circle" size={22} color={theme.danger} />
                 </Pressable>
               </View>
             ))}
             {photos.length < 3 && (
               <View style={styles.photoActions}>
                 <Pressable style={styles.addPhotoButton} onPress={pickPhoto}>
-                  <Ionicons name="images-outline" size={24} color={Colors.light.tint} />
-                  <Text style={styles.addPhotoText}>Галерея</Text>
+                  <Ionicons name="images-outline" size={24} color={theme.tint} />
+                  <Text style={styles.addPhotoText}>{t("report.gallery")}</Text>
                 </Pressable>
                 {Platform.OS !== "web" && (
                   <Pressable style={styles.addPhotoButton} onPress={takePhoto}>
-                    <Ionicons name="camera-outline" size={24} color={Colors.light.tint} />
-                    <Text style={styles.addPhotoText}>Камера</Text>
+                    <Ionicons name="camera-outline" size={24} color={theme.tint} />
+                    <Text style={styles.addPhotoText}>{t("report.camera")}</Text>
                   </Pressable>
                 )}
               </View>
@@ -214,13 +218,13 @@ export default function ReportScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Комментарий</Text>
+          <Text style={styles.sectionTitle}>{t("report.comment")}</Text>
           <TextInput
             style={styles.commentInput}
             value={comment}
             onChangeText={setComment}
-            placeholder="Опишите, что вы сделали..."
-            placeholderTextColor={Colors.light.textSecondary}
+            placeholder={t("report.commentPlaceholder")}
+            placeholderTextColor={theme.textSecondary}
             multiline
             numberOfLines={4}
             textAlignVertical="top"
@@ -228,23 +232,23 @@ export default function ReportScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Местоположение</Text>
+          <Text style={styles.sectionTitle}>{t("report.location")}</Text>
           <View style={styles.locationCard}>
             <Ionicons
               name="location"
               size={20}
-              color={location ? Colors.light.success : Colors.light.textSecondary}
+              color={location ? theme.success : theme.textSecondary}
             />
             <Text style={styles.locationText}>
               {locationLoading
-                ? "Определяем местоположение..."
+                ? t("report.locating")
                 : location
                 ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
-                : "Местоположение недоступно"}
+                : t("report.locationUnavailable")}
             </Text>
             {!location && !locationLoading && (
               <Pressable onPress={fetchLocation}>
-                <Ionicons name="refresh" size={18} color={Colors.light.tint} />
+                <Ionicons name="refresh" size={18} color={theme.tint} />
               </Pressable>
             )}
           </View>
@@ -252,7 +256,7 @@ export default function ReportScreen() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: bottomInset + 8 }]}>
-        <Pressable
+        <AnimatedPressable
           style={[
             styles.submitButton,
             (submitting || alreadyReported || reportLoading) && styles.submitDisabled,
@@ -266,29 +270,29 @@ export default function ReportScreen() {
             <>
               <Ionicons name="send" size={18} color="#fff" />
               <Text style={styles.submitText}>
-                {isRejectedReport ? "Отправить заново" : "Отправить отчёт"}
+                {isRejectedReport ? t("event.resubmit") : t("report.submit")}
               </Text>
             </>
           )}
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: theme.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    borderBottomColor: theme.border,
   },
   backButton: {
     width: 40,
@@ -300,7 +304,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     textAlign: "center",
   },
   content: {
@@ -313,7 +317,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.light.text,
+    color: theme.text,
     marginBottom: 10,
   },
   photosRow: {
@@ -343,7 +347,7 @@ const styles = StyleSheet.create({
     height: 90,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
@@ -352,27 +356,27 @@ const styles = StyleSheet.create({
   addPhotoText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.tint,
+    color: theme.tint,
   },
   commentInput: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
     minHeight: 100,
   },
   locationCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: theme.border,
     padding: 14,
     gap: 8,
   },
@@ -380,7 +384,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.light.text,
+    color: theme.text,
   },
   bottomBar: {
     position: "absolute",
@@ -389,16 +393,16 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: theme.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: theme.border,
   },
   submitButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: Colors.light.tint,
+    backgroundColor: theme.tint,
     borderRadius: 12,
     paddingVertical: 14,
   },
@@ -414,10 +418,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: Colors.light.successLight,
+    backgroundColor: theme.successLight,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.success,
+    borderColor: theme.success,
     padding: 12,
     marginBottom: 16,
   },
@@ -425,16 +429,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.success,
+    color: theme.success,
   },
   rejectedBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: Colors.light.dangerLight,
+    backgroundColor: theme.dangerLight,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.light.danger,
+    borderColor: theme.danger,
     padding: 12,
     marginBottom: 16,
   },
@@ -442,6 +446,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.light.danger,
+    color: theme.danger,
   },
 });
