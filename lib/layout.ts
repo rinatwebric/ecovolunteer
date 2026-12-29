@@ -7,6 +7,7 @@ import { Platform, useWindowDimensions } from "react-native";
 export const TABLET_MIN_WIDTH = 768;
 export const DESKTOP_MIN_WIDTH = 1024;
 export const WIDE_MIN_WIDTH = 1440;
+export const ULTRAWIDE_MIN_WIDTH = 1920;
 
 export interface LayoutMode {
   width: number;
@@ -14,6 +15,7 @@ export interface LayoutMode {
   isTablet: boolean;
   isDesktop: boolean;
   isWide: boolean;
+  isUltrawide: boolean;
 }
 
 export function useLayoutMode(): LayoutMode {
@@ -25,5 +27,6 @@ export function useLayoutMode(): LayoutMode {
     isTablet: isWeb && width >= TABLET_MIN_WIDTH,
     isDesktop: isWeb && width >= DESKTOP_MIN_WIDTH,
     isWide: isWeb && width >= WIDE_MIN_WIDTH,
+    isUltrawide: isWeb && width >= ULTRAWIDE_MIN_WIDTH,
   };
 }

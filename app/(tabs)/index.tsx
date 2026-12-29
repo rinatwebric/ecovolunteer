@@ -114,8 +114,8 @@ export default function EventsScreen() {
   const { theme, t } = usePreferences();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
-  const { isTablet, isDesktop, isWide } = useLayoutMode();
-  const numColumns = isWide ? 3 : isTablet || isDesktop ? 2 : 1;
+  const { isTablet, isDesktop, isWide, isUltrawide } = useLayoutMode();
+  const numColumns = isUltrawide ? 4 : isWide ? 3 : isTablet || isDesktop ? 2 : 1;
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
@@ -200,7 +200,7 @@ export default function EventsScreen() {
             <Skeleton
               key={i}
               height={94}
-              width={numColumns === 3 ? "32%" : numColumns === 2 ? "49%" : "100%"}
+              width={numColumns === 4 ? "23%" : numColumns === 3 ? "32%" : numColumns === 2 ? "49%" : "100%"}
               style={{ marginTop: 10 }}
             />
           ))}
@@ -226,7 +226,7 @@ export default function EventsScreen() {
           renderItem={({ item, index }) => (
             <Enter
               delay={Math.min(index, 6) * 55}
-              style={numColumns === 3 ? styles.gridItem3 : numColumns === 2 ? styles.gridItem2 : undefined}
+              style={numColumns === 4 ? styles.gridItem4 : numColumns === 3 ? styles.gridItem3 : numColumns === 2 ? styles.gridItem2 : undefined}
             >
               <EventCard event={item} />
             </Enter>
@@ -347,6 +347,11 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   gridItem3: {
     flexGrow: 1,
     flexBasis: "32%",
+    minWidth: 0,
+  },
+  gridItem4: {
+    flexGrow: 1,
+    flexBasis: "23.5%",
     minWidth: 0,
   },
   loadingGrid: {

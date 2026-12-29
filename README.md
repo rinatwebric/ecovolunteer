@@ -67,7 +67,7 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover
 <p align="center">
   <img src="docs/screenshots/08-desktop-map.png" width="720" alt="Desktop web map"/>
 </p>
-<p align="center"><sub>Desktop web — map with event list panel</sub></p>
+<p align="center"><sub>Desktop web — fullscreen map</sub></p>
 
 ---
 

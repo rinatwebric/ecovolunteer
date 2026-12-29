@@ -33,8 +33,9 @@ function RootLayoutNav() {
   const { theme, t } = usePreferences();
   const { isTablet, isDesktop } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  // Phone frame on phones, wider centred shell on tablet/desktop web.
-  const frameMaxWidth = isDesktop ? 1440 : isTablet ? 720 : 480;
+  // Phone frame on phones, wider centred shell on tablet, full-bleed
+  // shell on desktop web (screens cap their own content width).
+  const frameMaxWidth = isDesktop ? "100%" : isTablet ? 720 : 480;
   return (
     <View style={styles.outer}>
       <View style={[styles.frame, { maxWidth: frameMaxWidth }]}>

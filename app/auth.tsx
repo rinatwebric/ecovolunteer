@@ -96,12 +96,18 @@ export default function AuthScreen() {
         contentContainerStyle={[
           styles.scrollContent,
           isDesktop && styles.scrollContentDesktop,
-          { paddingTop: topInset + 16, paddingBottom: bottomInset + 16 },
+          isDesktop
+            ? { minHeight: height }
+            : { paddingTop: topInset + 16, paddingBottom: bottomInset + 16 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         {isDesktop ? (
-          <View style={[styles.brandPanel, { minHeight: height }]}>
+          <View style={styles.brandPanel}>
+            <Pressable style={styles.brandBack} onPress={goBackOrHome}>
+              <Ionicons name="arrow-back" size={18} color="#fff" />
+              <Text style={styles.brandBackText}>{t("common.back")}</Text>
+            </Pressable>
             <View style={styles.brandIconCircle}>
               <Ionicons name="leaf" size={44} color="#fff" />
             </View>
@@ -110,10 +116,12 @@ export default function AuthScreen() {
           </View>
         ) : null}
         <View style={[styles.formColumn, isDesktop && styles.formColumnDesktop]}>
-        <View style={styles.topRow}>
-          <Pressable style={styles.closeButton} onPress={goBackOrHome}>
-            <Ionicons name="close" size={24} color={theme.text} />
-          </Pressable>
+        <View style={[styles.topRow, isDesktop && styles.topRowDesktop]}>
+          {!isDesktop ? (
+            <Pressable style={styles.closeButton} onPress={goBackOrHome}>
+              <Ionicons name="close" size={24} color={theme.text} />
+            </Pressable>
+          ) : null}
           <HeaderPreferenceButtons />
         </View>
 
@@ -316,6 +324,22 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  topRowDesktop: {
+    justifyContent: "flex-end",
+  },
+  brandBack: {
+    position: "absolute",
+    top: 20,
+    left: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  brandBackText: {
+    color: "#fff",
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
   },
   closeButton: {
     width: 40,

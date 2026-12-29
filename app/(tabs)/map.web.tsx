@@ -1,6 +1,6 @@
 import "leaflet/dist/leaflet.css";
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -89,7 +89,6 @@ export default function MapScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   configureLeafletIcons();
 
-  const [selectedEvent, setSelectedEvent] = useState<EventPoint | null>(null);
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
@@ -160,38 +159,6 @@ export default function MapScreen() {
         <Text style={styles.headerTitle}>{t("map.title")}</Text>
       </View>
 
-      <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
-        {isDesktop && !isLoading ? (
-          <ScrollView
-            style={styles.eventPanel}
-            contentContainerStyle={styles.eventPanelContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {(events || []).map((event: EventPoint) => (
-              <Pressable
-                key={event.id}
-                style={[
-                  styles.eventItem,
-                  selectedEvent?.id === event.id && styles.eventItemActive,
-                ]}
-                onPress={() => setSelectedEvent(event)}
-              >
-                <View style={styles.eventItemIcon}>
-                  <Ionicons name="location-outline" size={18} color={theme.tint} />
-                </View>
-                <View style={styles.eventItemContent}>
-                  <Text style={styles.eventItemTitle} numberOfLines={2}>
-                    {event.title}
-                  </Text>
-                  <Text style={styles.eventItemAddress} numberOfLines={1}>
-                    {event.address || `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={theme.tabIconDefault} />
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : null}
 
       {isLoading ? (
         <View style={styles.center}>
@@ -246,7 +213,6 @@ export default function MapScreen() {
           </MapContainer>
         </View>
       )}
-      </View>
 
       <Pressable style={[styles.locationButton, isDesktop && styles.locationButtonDesktop]} onPress={requestUserLocation} disabled={isLocating}>
         {isLocating ? (
@@ -267,26 +233,6 @@ export default function MapScreen() {
         </View>
       )}
 
-      {selectedEvent && (
-        <View style={[styles.selectedCard, isDesktop && styles.selectedCardDesktop]}>
-          <Pressable style={styles.selectedCardClose} onPress={() => setSelectedEvent(null)}>
-            <Ionicons name="close" size={20} color={theme.textSecondary} />
-          </Pressable>
-          <Text style={styles.selectedCardTitle}>{selectedEvent.title}</Text>
-          <Text style={styles.selectedCardAddress}>
-            {selectedEvent.address || `${selectedEvent.lat.toFixed(4)}, ${selectedEvent.lng.toFixed(4)}`}
-          </Text>
-          <Pressable
-            style={styles.selectedCardButton}
-            onPress={() => {
-              router.push(`/event/${selectedEvent.id}`);
-              setSelectedEvent(null);
-            }}
-          >
-            <Text style={styles.selectedCardButtonText}>{t("common.details")}</Text>
-          </Pressable>
-        </View>
-      )}
 
       {!isLoading && (!events || events.length === 0) && (
         <View style={styles.emptyState}>
@@ -318,70 +264,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  body: {
-    flex: 1,
-  },
-  bodyDesktop: {
-    flexDirection: "row",
-  },
-  eventPanel: {
-    width: 340,
-    maxWidth: 340,
-    flexBasis: 340,
-    flexGrow: 0,
-    flexShrink: 0,
-    borderRightWidth: 1,
-    borderRightColor: theme.border,
-  },
-  eventPanelContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 16,
-    gap: 10,
-  },
-  eventItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: theme.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.border,
-    padding: 12,
-  },
-  eventItemActive: {
-    borderColor: theme.tint,
-  },
-  eventItemIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: theme.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  eventItemContent: {
-    flex: 1,
-    minWidth: 0,
-  },
-  eventItemTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    color: theme.text,
-  },
-  eventItemAddress: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: theme.textSecondary,
-    marginTop: 2,
-  },
-  selectedCardDesktop: {
-    left: "auto",
-    right: 24,
-    bottom: 24,
-    width: 360,
-  },
   locationButtonDesktop: {
     bottom: 32,
   },
@@ -412,48 +294,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_500Medium",
     color: theme.textSecondary,
-  },
-  selectedCard: {
-    position: "absolute",
-    left: 20,
-    right: 20,
-    bottom: 24,
-    backgroundColor: theme.surface,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  selectedCardClose: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-  },
-  selectedCardTitle: {
-    fontSize: 17,
-    fontFamily: "Inter_600SemiBold",
-    color: theme.text,
-    marginBottom: 4,
-  },
-  selectedCardAddress: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: theme.textSecondary,
-    marginBottom: 12,
-  },
-  selectedCardButton: {
-    backgroundColor: theme.tint,
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  selectedCardButtonText: {
-    color: "#fff",
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
   },
   locationButton: {
     position: "absolute",
