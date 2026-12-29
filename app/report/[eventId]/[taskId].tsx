@@ -18,6 +18,7 @@ import * as Location from "expo-location";
 import { Image } from "expo-image";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
@@ -25,7 +26,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export default function ReportScreen() {
   const { theme, t } = usePreferences();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { isDesktop } = useLayoutMode();
+  const styles = useMemo(() => createStyles(theme, isDesktop), [theme, isDesktop]);
   const { eventId, taskId } = useLocalSearchParams<{
     eventId: string;
     taskId: string;
@@ -295,7 +297,7 @@ export default function ReportScreen() {
   );
 }
 
-const createStyles = (theme: Palette) => StyleSheet.create({
+const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -325,6 +327,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   content: {
     paddingHorizontal: 20,
     paddingTop: 16,
+    ...(isDesktop ? { width: "100%", maxWidth: 760, alignSelf: "center" as const } : {}),
   },
   section: {
     marginBottom: 20,
@@ -411,8 +414,10 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     backgroundColor: theme.surface,
     borderTopWidth: 1,
     borderTopColor: theme.border,
+    ...(isDesktop ? { alignItems: "center" as const } : {}),
   },
   submitButton: {
+    ...(isDesktop ? { width: "100%" as const, maxWidth: 520 } : {}),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

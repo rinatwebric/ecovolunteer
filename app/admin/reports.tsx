@@ -17,6 +17,7 @@ import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import type { TranslationKey } from "@/lib/i18n";
 import { tCurrent } from "@/lib/i18n";
 import { api } from "@/lib/api";
@@ -59,7 +60,8 @@ const formatGeo = (report: any): string | null => {
 export default function AdminReportsScreen() {
   const { theme, t, locale } = usePreferences();
   const reduceMotion = useReducedMotion();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { isDesktop } = useLayoutMode();
+  const styles = useMemo(() => createStyles(theme, isDesktop), [theme, isDesktop]);
   const STATUS_COLORS: Record<string, string> = {
     pending: theme.pending,
     approved: theme.approved,
@@ -220,9 +222,11 @@ export default function AdminReportsScreen() {
               </Text>
             </View>
           ) : (
-            reports.map((report: any, index: number) => (
+            <View style={styles.reportsGrid}>
+            {reports.map((report: any, index: number) => (
               <Animated.View
                 key={report.id}
+                style={styles.reportItem}
                 entering={reduceMotion ? undefined : FadeInUp.duration(220).delay(Math.min(index, 5) * 50)}
                 exiting={reduceMotion ? undefined : FadeOut.duration(180)}
                 layout={reduceMotion ? undefined : LinearTransition.springify().damping(20)}
@@ -330,7 +334,8 @@ export default function AdminReportsScreen() {
                 )}
               </View>
               </Animated.View>
-            ))
+            ))}
+            </View>
           )}
         </ScrollView>
       )}
@@ -363,7 +368,7 @@ export default function AdminReportsScreen() {
   );
 }
 
-const createStyles = (theme: Palette) => StyleSheet.create({
+const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -395,6 +400,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
     gap: 8,
+    ...(isDesktop ? { width: "100%" as const, maxWidth: 1180, alignSelf: "center" as const } : {}),
   },
   filterChip: {
     flex: 1,
@@ -454,6 +460,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
+    ...(isDesktop ? { width: "100%", maxWidth: 1180, alignSelf: "center" as const } : {}),
   },
   emptyState: {
     alignItems: "center",
@@ -469,6 +476,12 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: theme.textSecondary,
+  },
+  reportsGrid: {
+    ...(isDesktop ? { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 12 } : {}),
+  },
+  reportItem: {
+    ...(isDesktop ? { flexBasis: "48%", flexGrow: 1 } : {}),
   },
   reportCard: {
     backgroundColor: theme.surface,

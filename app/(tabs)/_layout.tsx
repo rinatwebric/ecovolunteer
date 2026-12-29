@@ -12,6 +12,8 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
+import { DesktopSidebar } from "@/components/DesktopSidebar";
 
 function NativeTabLayout() {
   const { t } = usePreferences();
@@ -76,9 +78,14 @@ function ClassicTabLayout() {
   // black whenever the OS alone is in dark mode.
   const isWeb = Platform.OS === "web";
   const isIOS = Platform.OS === "ios";
+  const { isDesktop } = useLayoutMode();
+  const showSidebar = isWeb && isDesktop;
 
   return (
-    <Tabs
+    <View style={showSidebar ? styles.shellRow : styles.shellColumn}>
+      {showSidebar ? <DesktopSidebar /> : null}
+      <View style={styles.shellContent}>
+        <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.tint,
@@ -90,6 +97,7 @@ function ClassicTabLayout() {
           borderTopColor: theme.border,
           elevation: 0,
           ...(isWeb ? { height: 84 } : {}),
+          ...(showSidebar ? { display: "none" as const } : {}),
         },
         tabBarBackground: () =>
           isIOS ? (
@@ -148,9 +156,17 @@ function ClassicTabLayout() {
           ),
         }}
       />
-    </Tabs>
+        </Tabs>
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  shellRow: { flex: 1, flexDirection: "row" },
+  shellColumn: { flex: 1 },
+  shellContent: { flex: 1, minWidth: 0 },
+});
 
 export default function TabLayout() {
   if (isLiquidGlassAvailable()) {

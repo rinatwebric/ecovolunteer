@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -45,7 +46,8 @@ const CATEGORY_LABELS: Record<string, TranslationKey> = {
 export default function EventDetailScreen() {
   const { theme, t, locale } = usePreferences();
   const reduceMotion = useReducedMotion();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { isDesktop } = useLayoutMode();
+  const styles = useMemo(() => createStyles(theme, isDesktop), [theme, isDesktop]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -351,6 +353,7 @@ export default function EventDetailScreen() {
                     </Text>
                   </View>
                 )}
+                <View style={styles.tasksList}>
                 {tasks.map((task: any) => (
                   <View key={task.id} style={styles.taskCard}>
                     <View style={styles.taskHeader}>
@@ -406,6 +409,7 @@ export default function EventDetailScreen() {
                   )}
               </View>
             ))}
+                </View>
           </>
             )}
           </View>
@@ -467,7 +471,7 @@ export default function EventDetailScreen() {
   );
 }
 
-const createStyles = (theme: Palette) => StyleSheet.create({
+const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -570,6 +574,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
+    ...(isDesktop ? { width: "100%", maxWidth: 1080, alignSelf: "center" as const } : {}),
   },
   heroSection: {
     alignItems: "center",
@@ -714,6 +719,10 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     marginBottom: 8,
     borderWidth: 1,
     borderColor: theme.border,
+    ...(isDesktop ? { flexBasis: "48%", flexGrow: 1 } : {}),
+  },
+  tasksList: {
+    ...(isDesktop ? { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 12 } : {}),
   },
   taskHeader: {
     flexDirection: "row",
@@ -792,8 +801,10 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     backgroundColor: theme.surface,
     borderTopWidth: 1,
     borderTopColor: theme.border,
+    ...(isDesktop ? { alignItems: "center" as const } : {}),
   },
   joinButton: {
+    ...(isDesktop ? { width: "100%" as const, maxWidth: 520 } : {}),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoMode } from "@/lib/data-mode";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
@@ -22,6 +23,7 @@ import { HeaderPreferenceButtons } from "@/components/PreferencesControls";
 
 export default function AuthScreen() {
   const { theme, t } = usePreferences();
+  const { isDesktop, height } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { login, register, loginAsDemo } = useAuth();
@@ -93,10 +95,21 @@ export default function AuthScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
+          isDesktop && styles.scrollContentDesktop,
           { paddingTop: topInset + 16, paddingBottom: bottomInset + 16 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        {isDesktop ? (
+          <View style={[styles.brandPanel, { minHeight: height }]}>
+            <View style={styles.brandIconCircle}>
+              <Ionicons name="leaf" size={44} color="#fff" />
+            </View>
+            <Text style={styles.brandName}>{t("app.name")}</Text>
+            <Text style={styles.brandTagline}>{t("events.subtitle")}</Text>
+          </View>
+        ) : null}
+        <View style={[styles.formColumn, isDesktop && styles.formColumnDesktop]}>
         <View style={styles.topRow}>
           <Pressable style={styles.closeButton} onPress={goBackOrHome}>
             <Ionicons name="close" size={24} color={theme.text} />
@@ -240,6 +253,7 @@ export default function AuthScreen() {
             </Text>
           </Pressable>
         </View>
+        </View>
 
       </ScrollView>
     </KeyboardAvoidingView>
@@ -254,6 +268,49 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
+  },
+  scrollContentDesktop: {
+    flexDirection: "row",
+    paddingHorizontal: 0,
+  },
+  formColumn: {
+    width: "100%",
+  },
+  formColumnDesktop: {
+    width: 480,
+    flexShrink: 0,
+    paddingHorizontal: 32,
+    justifyContent: "center",
+  },
+  brandPanel: {
+    flex: 1,
+    backgroundColor: theme.tint,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 48,
+  },
+  brandIconCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 20,
+  },
+  brandName: {
+    fontSize: 34,
+    fontFamily: "Inter_700Bold",
+    color: "#fff",
+  },
+  brandTagline: {
+    fontSize: 16,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.88)",
+    lineHeight: 24,
+    marginTop: 10,
+    textAlign: "center",
+    maxWidth: 420,
   },
   topRow: {
     flexDirection: "row",

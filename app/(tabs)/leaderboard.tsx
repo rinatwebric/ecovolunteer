@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -94,6 +95,7 @@ function LeaderRow({ item, index, isMe }: { item: any; index: number; isMe?: boo
 
 export default function LeaderboardScreen() {
   const { theme, t } = usePreferences();
+  const { isDesktop } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const [period, setPeriod] = useState("all");
@@ -108,7 +110,7 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, isDesktop && styles.wideBlock]}>
         <Text style={styles.headerTitle}>{t("leaderboard.title")}</Text>
         {user && (
           <View style={styles.myPoints}>
@@ -118,13 +120,14 @@ export default function LeaderboardScreen() {
         )}
       </View>
 
-      <View style={styles.periodRow}>
+      <View style={[styles.periodRow, isDesktop && styles.wideBlock]}>
         {PERIODS.map((p) => (
           <AnimatedPressable
             key={p.key}
             pressedScale={0.92}
             style={[
               styles.periodChip,
+              isDesktop && styles.periodChipDesktop,
               period === p.key && styles.periodChipActive,
             ]}
             onPress={() => setPeriod(p.key)}
@@ -154,7 +157,7 @@ export default function LeaderboardScreen() {
               <LeaderRow item={item} index={index} isMe={!!user && item.id === user.id} />
             </Enter>
           )}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, isDesktop && styles.listContentDesktop]}
           contentInsetAdjustmentBehavior="automatic"
           refreshControl={
             <RefreshControl
@@ -213,6 +216,21 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     marginTop: 12,
     marginBottom: 8,
     gap: 8,
+  },
+  periodChipDesktop: {
+    flexGrow: 0,
+    width: 150,
+  },
+  wideBlock: {
+    width: "100%",
+    maxWidth: 820,
+    alignSelf: "center",
+  },
+  listContentDesktop: {
+    width: "100%",
+    maxWidth: 820,
+    alignSelf: "center",
+    paddingBottom: 40,
   },
   periodChip: {
     flex: 1,

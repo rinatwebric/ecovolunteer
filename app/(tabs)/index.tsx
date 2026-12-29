@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { Enter } from "@/components/Enter";
@@ -51,6 +52,7 @@ const CATEGORY_LABELS: Record<string, TranslationKey> = {
 
 function EventCard({ event }: { event: any }) {
   const { theme, t, locale } = usePreferences();
+  const { isTablet, isDesktop } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const date = new Date(event.startAt);
   const isPast = new Date(event.endAt).getTime() < Date.now();
@@ -67,7 +69,7 @@ function EventCard({ event }: { event: any }) {
 
   return (
     <AnimatedPressable
-      style={[styles.card, isPast && styles.cardPast]}
+      style={[styles.card, (isTablet || isDesktop) && styles.cardGrid, isPast && styles.cardPast]}
       pressedScale={0.98}
       onPress={() => router.push(`/event/${event.id}`)}
     >
@@ -112,6 +114,8 @@ export default function EventsScreen() {
   const { theme, t } = usePreferences();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const { isTablet, isDesktop, isWide } = useLayoutMode();
+  const numColumns = isWide ? 3 : isTablet || isDesktop ? 2 : 1;
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
@@ -191,9 +195,14 @@ export default function EventsScreen() {
       </ScrollView>
 
       {isLoading ? (
-        <View style={styles.listContent}>
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} height={94} style={{ marginTop: 10 }} />
+        <View style={[styles.listContent, numColumns > 1 && styles.loadingGrid]}>
+          {[0, 1, 2, 3, 4, 5].slice(0, numColumns > 1 ? 6 : 4).map((i) => (
+            <Skeleton
+              key={i}
+              height={94}
+              width={numColumns === 3 ? "32%" : numColumns === 2 ? "49%" : "100%"}
+              style={{ marginTop: 10 }}
+            />
           ))}
         </View>
       ) : isError ? (
@@ -209,14 +218,20 @@ export default function EventsScreen() {
         </View>
       ) : (
         <FlatList
+          key={`events-${numColumns}`}
+          numColumns={numColumns}
+          columnWrapperStyle={numColumns > 1 ? styles.listRow : undefined}
           data={events || []}
           keyExtractor={(item) => item.id}
           renderItem={({ item, index }) => (
-            <Enter delay={Math.min(index, 6) * 55}>
+            <Enter
+              delay={Math.min(index, 6) * 55}
+              style={numColumns === 3 ? styles.gridItem3 : numColumns === 2 ? styles.gridItem2 : undefined}
+            >
               <EventCard event={item} />
             </Enter>
           )}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, isDesktop && styles.listContentDesktop]}
           scrollEnabled={!!(events && events.length > 0)}
           refreshControl={
             <RefreshControl
@@ -317,6 +332,30 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 100,
+  },
+  listContentDesktop: {
+    paddingBottom: 40,
+  },
+  listRow: {
+    gap: 12,
+  },
+  gridItem2: {
+    flexGrow: 1,
+    flexBasis: "48.5%",
+    minWidth: 0,
+  },
+  gridItem3: {
+    flexGrow: 1,
+    flexBasis: "32%",
+    minWidth: 0,
+  },
+  loadingGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  cardGrid: {
+    flex: 1,
   },
   card: {
     flexDirection: "row",

@@ -13,12 +13,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 export default function AdminScreen() {
   const { theme, t, locale } = usePreferences();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { isDesktop } = useLayoutMode();
+  const styles = useMemo(() => createStyles(theme, isDesktop), [theme, isDesktop]);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
@@ -69,6 +71,7 @@ export default function AdminScreen() {
           { paddingBottom: bottomInset + 20 },
         ]}
       >
+        <View style={styles.menuRow}>
         <Pressable
           style={styles.menuItem}
           onPress={() =>
@@ -108,6 +111,7 @@ export default function AdminScreen() {
           )}
           <Ionicons name="chevron-forward" size={20} color={theme.tabIconDefault} />
         </Pressable>
+        </View>
 
         {events && events.length > 0 && (
           <View style={styles.section}>
@@ -153,7 +157,7 @@ export default function AdminScreen() {
   );
 }
 
-const createStyles = (theme: Palette) => StyleSheet.create({
+const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -183,8 +187,10 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   content: {
     paddingHorizontal: 20,
     paddingTop: 16,
+    ...(isDesktop ? { width: "100%", maxWidth: 1080, alignSelf: "center" as const } : {}),
   },
   menuItem: {
+    ...(isDesktop ? { flexBasis: "48%", flexGrow: 1 } : {}),
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: theme.surface,
@@ -193,6 +199,9 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
     borderColor: theme.border,
+  },
+  menuRow: {
+    ...(isDesktop ? { flexDirection: "row" as const, gap: 12 } : {}),
   },
   menuIcon: {
     width: 44,

@@ -18,6 +18,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import type { TranslationKey } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -44,7 +45,8 @@ const CATEGORY_LABELS: Record<string, TranslationKey> = {
 
 export default function EventFormScreen() {
   const { theme, t, locale } = usePreferences();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { isDesktop } = useLayoutMode();
+  const styles = useMemo(() => createStyles(theme, isDesktop), [theme, isDesktop]);
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
@@ -588,7 +590,7 @@ export default function EventFormScreen() {
   );
 }
 
-const createStyles = (theme: Palette) => StyleSheet.create({
+const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -618,6 +620,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   content: {
     paddingHorizontal: 20,
     paddingTop: 16,
+    ...(isDesktop ? { width: "100%", maxWidth: 760, alignSelf: "center" as const } : {}),
   },
   field: {
     marginBottom: 16,
@@ -766,6 +769,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     backgroundColor: theme.surface,
     borderTopWidth: 1,
     borderTopColor: theme.border,
+    ...(isDesktop ? { alignItems: "center" as const } : {}),
   },
   errorBanner: {
     flexDirection: "row",
@@ -783,6 +787,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flex: 1,
   },
   saveButton: {
+    ...(isDesktop ? { width: "100%" as const, maxWidth: 520 } : {}),
     backgroundColor: theme.tint,
     borderRadius: 12,
     paddingVertical: 14,

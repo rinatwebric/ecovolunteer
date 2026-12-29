@@ -18,6 +18,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import type { TranslationKey } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
@@ -90,6 +91,7 @@ function AnimatedProgressFill({ pct }: { pct: number }) {
 export default function ProfileScreen() {
   const { theme, t, locale } = usePreferences();
   const reduceMotion = useReducedMotion();
+  const { isDesktop } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const STATUS_COLORS: Record<string, string> = {
     pending: theme.pending,
@@ -212,9 +214,9 @@ export default function ProfileScreen() {
   if (!user) {
     return (
       <View style={[styles.container, { paddingTop: topInset }]}>
-        <View style={styles.header}>
+        <View style={[styles.header, isDesktop && styles.headerDesktop]}>
           <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
-          <HeaderPreferenceButtons />
+          {!isDesktop ? <HeaderPreferenceButtons /> : null}
         </View>
         <View style={styles.authPrompt}>
           <Ionicons name="person-circle-outline" size={64} color={theme.tabIconDefault} />
@@ -271,12 +273,12 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, isDesktop && styles.headerDesktop]}>
         <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
-        <HeaderPreferenceButtons />
+        {!isDesktop ? <HeaderPreferenceButtons /> : null}
       </View>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
         contentInsetAdjustmentBehavior="automatic"
       >
         <View style={styles.profileHeader}>
@@ -294,7 +296,7 @@ export default function ProfileScreen() {
           </Pressable>
 
           {editing ? (
-            <View style={styles.editForm}>
+            <View style={[styles.editForm, isDesktop && styles.editFormDesktop]}>
               <View>
                 <Text style={styles.editLabel}>{t("profile.namePlaceholder")}</Text>
                 <TextInput
@@ -356,7 +358,7 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        <View style={styles.statsRow}>
+        <View style={[styles.statsRow, isDesktop && styles.statsRowDesktop]}>
           <View style={styles.statCard}>
             <Ionicons name="star" size={20} color={theme.accent} />
             <AnimatedNumber value={user.pointsTotal} style={styles.statValue} />
@@ -376,7 +378,7 @@ export default function ProfileScreen() {
 
         {user.isAdmin && (
           <AnimatedPressable
-            style={styles.adminButton}
+            style={[styles.adminButton, isDesktop && styles.centeredNarrowDesktop]}
             onPress={() => router.push("/admin")}
           >
             <Ionicons name="shield-checkmark" size={20} color="#fff" />
@@ -395,12 +397,12 @@ export default function ProfileScreen() {
               </Text>
             </View>
           </View>
-          <View style={styles.achievementsList}>
+          <View style={[styles.achievementsList, isDesktop && styles.achievementsGrid]}>
             {achievements.map((item, index) => {
               const progressPct =
                 item.target > 0 ? Math.min(1, item.progress / item.target) : 0;
               return (
-                <Enter key={item.id} delay={Math.min(index, 6) * 55}>
+                <Enter key={item.id} delay={Math.min(index, 6) * 55} style={isDesktop ? styles.achievementItemDesktop : undefined}>
                 <View
                   style={[
                     styles.achievementCard,
@@ -450,9 +452,11 @@ export default function ProfileScreen() {
               <Text style={styles.emptyText}>{t("profile.noReportsYet")}</Text>
             </View>
           ) : (
-            reports.map((r: any, index: number) => (
+            <View style={isDesktop ? styles.reportsGrid : undefined}>
+            {reports.map((r: any, index: number) => (
               <Animated.View
                 key={r.id}
+                style={isDesktop ? styles.reportItemDesktop : undefined}
                 entering={reduceMotion ? undefined : FadeInUp.duration(220).delay(Math.min(index, 5) * 50)}
                 exiting={reduceMotion ? undefined : FadeOut.duration(180)}
                 layout={reduceMotion ? undefined : LinearTransition.springify().damping(20)}
@@ -491,11 +495,12 @@ export default function ProfileScreen() {
                 </Text>
               </View>
               </Animated.View>
-            ))
+            ))}
+            </View>
           )}
         </View>
 
-        <AnimatedPressable style={styles.logoutButton} onPress={handleSignOut}>
+        <AnimatedPressable style={[styles.logoutButton, isDesktop && styles.centeredNarrowDesktop]} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={18} color={theme.danger} />
           <Text style={styles.logoutText}>{t("profile.signOut")}</Text>
         </AnimatedPressable>
@@ -913,5 +918,49 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_500Medium",
     color: theme.danger,
+  },
+  headerDesktop: {
+    width: "100%",
+    maxWidth: 1040,
+    alignSelf: "center",
+  },
+  scrollContentDesktop: {
+    width: "100%",
+    maxWidth: 1040,
+    alignSelf: "center",
+    paddingBottom: 40,
+  },
+  editFormDesktop: {
+    maxWidth: 520,
+    alignSelf: "center",
+  },
+  statsRowDesktop: {
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+  },
+  centeredNarrowDesktop: {
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
+  },
+  achievementsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  achievementItemDesktop: {
+    flexGrow: 1,
+    flexBasis: "48%",
+    minWidth: 0,
+  },
+  reportsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  reportItemDesktop: {
+    flexGrow: 1,
+    flexBasis: "48%",
+    minWidth: 0,
   },
 });

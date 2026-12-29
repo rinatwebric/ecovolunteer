@@ -11,6 +11,7 @@ import { AuthProvider } from "@/lib/auth-context";
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import type { Palette } from "@/constants/colors";
 import { PreferencesProvider, usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,10 +31,13 @@ const createStyles = (theme: Palette) => StyleSheet.create({
 
 function RootLayoutNav() {
   const { theme, t } = usePreferences();
+  const { isTablet, isDesktop } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  // Phone frame on phones, wider centred shell on tablet/desktop web.
+  const frameMaxWidth = isDesktop ? 1440 : isTablet ? 720 : 480;
   return (
     <View style={styles.outer}>
-      <View style={styles.frame}>
+      <View style={[styles.frame, { maxWidth: frameMaxWidth }]}>
         <Stack
           screenOptions={{ headerBackTitle: t("common.back"), animation: "slide_from_right" }}
         >

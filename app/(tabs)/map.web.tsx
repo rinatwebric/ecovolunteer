@@ -1,6 +1,6 @@
 import "leaflet/dist/leaflet.css";
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,6 +15,7 @@ import {
 import * as L from "leaflet";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
+import { useLayoutMode } from "@/lib/layout";
 import { api } from "@/lib/api";
 
 type EventPoint = {
@@ -84,6 +85,7 @@ function CenterOnLocation({ location }: { location: [number, number] | null }) {
 
 export default function MapScreen() {
   const { theme, t } = usePreferences();
+  const { isDesktop } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
   configureLeafletIcons();
 
@@ -158,6 +160,39 @@ export default function MapScreen() {
         <Text style={styles.headerTitle}>{t("map.title")}</Text>
       </View>
 
+      <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
+        {isDesktop && !isLoading ? (
+          <ScrollView
+            style={styles.eventPanel}
+            contentContainerStyle={styles.eventPanelContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {(events || []).map((event: EventPoint) => (
+              <Pressable
+                key={event.id}
+                style={[
+                  styles.eventItem,
+                  selectedEvent?.id === event.id && styles.eventItemActive,
+                ]}
+                onPress={() => setSelectedEvent(event)}
+              >
+                <View style={styles.eventItemIcon}>
+                  <Ionicons name="location-outline" size={18} color={theme.tint} />
+                </View>
+                <View style={styles.eventItemContent}>
+                  <Text style={styles.eventItemTitle} numberOfLines={2}>
+                    {event.title}
+                  </Text>
+                  <Text style={styles.eventItemAddress} numberOfLines={1}>
+                    {event.address || `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={theme.tabIconDefault} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
+
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.tint} />
@@ -211,8 +246,9 @@ export default function MapScreen() {
           </MapContainer>
         </View>
       )}
+      </View>
 
-      <Pressable style={styles.locationButton} onPress={requestUserLocation} disabled={isLocating}>
+      <Pressable style={[styles.locationButton, isDesktop && styles.locationButtonDesktop]} onPress={requestUserLocation} disabled={isLocating}>
         {isLocating ? (
           <ActivityIndicator size="small" color={theme.text} />
         ) : (
@@ -232,7 +268,7 @@ export default function MapScreen() {
       )}
 
       {selectedEvent && (
-        <View style={styles.selectedCard}>
+        <View style={[styles.selectedCard, isDesktop && styles.selectedCardDesktop]}>
           <Pressable style={styles.selectedCardClose} onPress={() => setSelectedEvent(null)}>
             <Ionicons name="close" size={20} color={theme.textSecondary} />
           </Pressable>
@@ -281,6 +317,73 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  body: {
+    flex: 1,
+  },
+  bodyDesktop: {
+    flexDirection: "row",
+  },
+  eventPanel: {
+    width: 340,
+    maxWidth: 340,
+    flexBasis: 340,
+    flexGrow: 0,
+    flexShrink: 0,
+    borderRightWidth: 1,
+    borderRightColor: theme.border,
+  },
+  eventPanelContent: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  eventItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: theme.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    padding: 12,
+  },
+  eventItemActive: {
+    borderColor: theme.tint,
+  },
+  eventItemIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: theme.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  eventItemContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  eventItemTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: theme.text,
+  },
+  eventItemAddress: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: theme.textSecondary,
+    marginTop: 2,
+  },
+  selectedCardDesktop: {
+    left: "auto",
+    right: 24,
+    bottom: 24,
+    width: 360,
+  },
+  locationButtonDesktop: {
+    bottom: 32,
   },
   mapWrap: {
     flex: 1,

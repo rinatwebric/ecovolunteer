@@ -21,9 +21,12 @@ npm start
 On the login screen use **"Sign in as demo volunteer"** or **"Sign in as admin"**
 to see the volunteer and admin flows immediately. Demo data resets on reload.
 The demo dataset is US-based (Austin, TX). The UI ships in **English and
-Russian** with **light / dark / system** themes — switch them under
-Profile → Preferences (also available on the login screen); the choice is
-saved on the device and demo content follows the language.
+Russian** with **light / dark / system** themes — switch them with the
+globe/theme buttons in screen headers (on desktop web they live in the
+sidebar); the choice is saved on the device and demo content follows the
+language. The web build is responsive: phone layout on small screens, a
+wider tablet frame, and a desktop sidebar shell with multi-column grids
+from 1024px — one codebase, no separate desktop app.
 
 ```bash
 npm test        # demo data-layer smoke checks
@@ -56,6 +59,16 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover
 </p>
 <p align="center"><sub>Report moderation · Admin panel</sub></p>
 
+<p align="center">
+  <img src="docs/screenshots/07-desktop-events.png" width="720" alt="Desktop web events grid"/>
+</p>
+<p align="center"><sub>Desktop web — sidebar shell · events grid</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/08-desktop-map.png" width="720" alt="Desktop web map"/>
+</p>
+<p align="center"><sub>Desktop web — map with event list panel</sub></p>
+
 ---
 
 ## EcoVolunteer — RU
@@ -70,7 +83,8 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover
 | State | React Query (server cache) + React Context (auth) |
 | Backend | Supabase Auth, Postgres, Storage, RLS (optional mode) |
 | Data modes | Demo in-memory seed (default) ⇄ Supabase via `EXPO_PUBLIC_DATA_MODE` |
-| Languages & themes | English / Russian UI · light / dark / system (Profile → Preferences) |
+| Languages & themes | English / Russian UI · light / dark / system header toggles |
+| Responsive web | Phone <768px · tablet frame · desktop sidebar shell ≥1024px (one codebase) |
 | Maps | Leaflet (web) + WebView/OSM (mobile) |
 | Build | EAS Build (Android APK) |
 
