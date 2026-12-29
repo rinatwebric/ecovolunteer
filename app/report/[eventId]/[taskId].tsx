@@ -45,7 +45,8 @@ export default function ReportScreen() {
     enabled: !!taskId && !!user,
   });
 
-  const alreadyReported = !!existingReport;
+  const isRejectedReport = existingReport?.moderationStatus === "rejected";
+  const alreadyReported = !!existingReport && !isRejectedReport;
 
   useEffect(() => {
     fetchLocation();
@@ -119,9 +120,20 @@ export default function ReportScreen() {
       });
 
       qc.invalidateQueries({ queryKey: ["my-reports"] });
-      Alert.alert("Готово", "Отчёт отправлен на проверку", [
-        { text: "ОК", onPress: () => router.back() },
-      ]);
+      qc.invalidateQueries({ queryKey: ["my-reports-event", eventId] });
+      qc.invalidateQueries({ queryKey: ["my-report-task", taskId] });
+      if (Platform.OS === "web") {
+        // Alert callbacks are unreliable on web; navigate directly.
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace(`/event/${eventId}`);
+        }
+      } else {
+        Alert.alert("Готово", "Отчёт отправлен на проверку", [
+          { text: "ОК", onPress: () => router.back() },
+        ]);
+      }
     } catch (err: any) {
       Alert.alert("Ошибка", err.message || "Не удалось отправить отчёт");
     }
@@ -148,11 +160,25 @@ export default function ReportScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        {isRejectedReport && (
+          <View style={styles.rejectedBanner}>
+            <Ionicons name="alert-circle" size={18} color={Colors.light.danger} />
+            <Text style={styles.rejectedText}>
+              Отчет отклонен
+              {existingReport.moderationReason
+                ? `: ${existingReport.moderationReason}`
+                : ""}
+              . Можно отправить заново.
+            </Text>
+          </View>
+        )}
         {alreadyReported && (
           <View style={styles.reportedBanner}>
             <Ionicons name="checkmark-circle" size={18} color={Colors.light.success} />
             <Text style={styles.reportedText}>
-              Отчет по этому заданию уже отправлен.
+              {existingReport.moderationStatus === "approved"
+                ? "Отчет по этому заданию одобрен."
+                : "Отчет по этому заданию уже отправлен."}
             </Text>
           </View>
         )}
@@ -239,7 +265,9 @@ export default function ReportScreen() {
           ) : (
             <>
               <Ionicons name="send" size={18} color="#fff" />
-              <Text style={styles.submitText}>Отправить отчёт</Text>
+              <Text style={styles.submitText}>
+                {isRejectedReport ? "Отправить заново" : "Отправить отчёт"}
+              </Text>
             </>
           )}
         </Pressable>
@@ -398,5 +426,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: Colors.light.success,
+  },
+  rejectedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.light.dangerLight,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.danger,
+    padding: 12,
+    marginBottom: 16,
+  },
+  rejectedText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.danger,
   },
 });

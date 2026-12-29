@@ -45,8 +45,15 @@ export default function EventDetailScreen() {
   const qc = useQueryClient();
 
   const [creatingDefaultTask, setCreatingDefaultTask] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const { data: event, isLoading, refetch: refetchEvent } = useQuery({
+  const {
+    data: event,
+    isLoading,
+    isError: eventIsError,
+    error: eventError,
+    refetch: refetchEvent,
+  } = useQuery({
     queryKey: ["event", id],
     queryFn: () => api.getEvent(id!),
     enabled: !!id,
@@ -93,17 +100,25 @@ export default function EventDetailScreen() {
   const joinMutation = useMutation({
     mutationFn: () => api.joinEvent(id!),
     onSuccess: () => {
+      setActionError("");
       qc.invalidateQueries({ queryKey: ["my-participation", id] });
       qc.invalidateQueries({ queryKey: ["participants", id] });
+    },
+    onError: (err: any) => {
+      setActionError(err?.message || "Не удалось присоединиться к событию");
     },
   });
 
   const leaveMutation = useMutation({
     mutationFn: () => api.leaveEvent(id!),
     onSuccess: () => {
+      setActionError("");
       qc.invalidateQueries({ queryKey: ["my-participation", id] });
 
       qc.invalidateQueries({ queryKey: ["participants", id] });
+    },
+    onError: (err: any) => {
+      setActionError(err?.message || "Не удалось покинуть событие");
     },
   });
   const handleCreateDefaultTask = async () => {
@@ -141,6 +156,20 @@ export default function EventDetailScreen() {
     return (
       <View style={[styles.container, styles.center]}>
         <ActivityIndicator size="large" color={Colors.light.tint} />
+      </View>
+    );
+  }
+
+  if (eventIsError) {
+    return (
+      <View style={[styles.container, styles.center]}>
+        <Text style={styles.errorText}>
+          Не удалось загрузить событие
+          {eventError instanceof Error ? `: ${eventError.message}` : ""}
+        </Text>
+        <Pressable style={styles.retryButton} onPress={() => refetchEvent()}>
+          <Text style={styles.retryButtonText}>Повторить</Text>
+        </Pressable>
       </View>
     );
   }
@@ -187,6 +216,13 @@ export default function EventDetailScreen() {
 
         <Text style={styles.title}>{event.title}</Text>
         <Text style={styles.description}>{event.description}</Text>
+
+        {actionError ? (
+          <View style={styles.actionErrorBox}>
+            <Ionicons name="alert-circle-outline" size={16} color={Colors.light.danger} />
+            <Text style={styles.actionErrorText}>{actionError}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.infoGrid}>
           <View style={styles.infoItem}>
@@ -250,6 +286,18 @@ export default function EventDetailScreen() {
           </View>
         </View>
 
+        {participants && participants.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Участники</Text>
+            <Text style={styles.participantsText}>
+              {participants
+                .map((p: any) => p.name)
+                .filter(Boolean)
+                .join(", ")}
+            </Text>
+          </View>
+        ) : null}
+
         {tasks && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Задания</Text>
@@ -304,7 +352,9 @@ export default function EventDetailScreen() {
                         <Text style={styles.taskPointsText}>{task.points}</Text>
                       </View>
                     </View>
-                {isJoined && !reportsByTaskId.has(task.id) && (
+                {isJoined &&
+                  (!reportsByTaskId.has(task.id) ||
+                    reportsByTaskId.get(task.id)?.moderationStatus === "rejected") && (
                   <Pressable
                     style={styles.reportButton}
                     onPress={() => {
@@ -316,15 +366,25 @@ export default function EventDetailScreen() {
                         }}
                       >
                     <Ionicons name="document-text-outline" size={16} color={Colors.light.tint} />
-                    <Text style={styles.reportButtonText}>Отправить отчет</Text>
+                    <Text style={styles.reportButtonText}>
+                      {reportsByTaskId.get(task.id)?.moderationStatus === "rejected"
+                        ? "Отправить заново"
+                        : "Отправить отчет"}
+                    </Text>
                   </Pressable>
                 )}
-                {isJoined && reportsByTaskId.has(task.id) && (
-                  <View style={styles.reportedBadge}>
-                    <Ionicons name="checkmark-circle" size={16} color={Colors.light.success} />
-                    <Text style={styles.reportedText}>Отчет отправлен</Text>
-                  </View>
-                )}
+                {isJoined &&
+                  reportsByTaskId.has(task.id) &&
+                  reportsByTaskId.get(task.id)?.moderationStatus !== "rejected" && (
+                    <View style={styles.reportedBadge}>
+                      <Ionicons name="checkmark-circle" size={16} color={Colors.light.success} />
+                      <Text style={styles.reportedText}>
+                        {reportsByTaskId.get(task.id)?.moderationStatus === "approved"
+                          ? "Отчет одобрен"
+                          : "Отчет отправлен"}
+                      </Text>
+                    </View>
+                  )}
               </View>
             ))}
           </>
@@ -402,6 +462,42 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "Inter_500Medium",
     color: Colors.light.textSecondary,
+    textAlign: "center",
+    paddingHorizontal: 24,
+  },
+  retryButton: {
+    marginTop: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.light.tint,
+  },
+  retryButtonText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
+  actionErrorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.light.dangerLight,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 16,
+  },
+  actionErrorText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.danger,
+  },
+  participantsText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.light.textSecondary,
+    lineHeight: 20,
   },
   topBar: {
     flexDirection: "row",

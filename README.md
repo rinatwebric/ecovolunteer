@@ -6,19 +6,29 @@ Cross-platform mobile & web app for organizing environmental volunteer events, t
 
 > Pet project / portfolio piece. Full product flow: auth, events, map, photo reports with geolocation, admin moderation, and gamification. Supabase is used as BaaS for auth, Postgres, storage, and Row Level Security.
 
-## Quick start
+## Quick start (demo mode — default)
+
+No backend configuration needed. The app runs on seeded in-memory demo data
+(events relative to today, volunteers, reports, leaderboard) — this is the
+mode the deployed portfolio build uses, so it never depends on a live
+Supabase project.
 
 ```bash
 npm install
-cp .env.example .env
+npm start
 ```
 
-Apply SQL in Supabase SQL Editor: `supabase/schema.sql`.
+On the login screen use **"Войти как демо-волонтёр"** or **"Войти как админ"**
+to see the volunteer and admin flows immediately. Demo data resets on reload.
 
 ```bash
-npm start
+npm test        # demo data-layer smoke checks
+npm run typecheck
 npm run lint
 ```
+
+To run against a real Supabase backend instead, see
+[Real backend mode (Supabase)](#настройка) below.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover: [docs/TECHNICAL.md](docs/TECHNICAL.md)
 
@@ -54,13 +64,15 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover
 |------|----------------|
 | Frontend | Expo 54, React Native, TypeScript, Expo Router |
 | State | React Query (server cache) + React Context (auth) |
-| Backend | Supabase Auth, Postgres, Storage, RLS |
+| Backend | Supabase Auth, Postgres, Storage, RLS (optional mode) |
+| Data modes | Demo in-memory seed (default) ⇄ Supabase via `EXPO_PUBLIC_DATA_MODE` |
 | Maps | Leaflet (web) + WebView/OSM (mobile) |
 | Build | EAS Build (Android APK) |
 
 ## Что реализовано
 
-- Регистрация и вход через Supabase Auth.
+- Два режима данных: демо (по умолчанию, всё локально в приложении) и настоящий Supabase.
+- Регистрация и вход (Supabase Auth в бэкенд-режиме; демо-аккаунты волонтёра и админа в демо-режиме).
 - Профиль: имя, город, аватар, очки (total / week / month).
 - Роли: пользователь и админ (`profiles.is_admin`).
 - Каталог событий: поиск, фильтры (`all`, `today`, `soon`, `past`).
@@ -76,7 +88,7 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Technical handover
 ## Архитектура проекта
 
 - `app/` — экраны (Expo Router): tabs, auth, event, report, admin.
-- `lib/` — Supabase client, API-слой, auth context, React Query config.
+- `lib/` — единый API-слой: `api.ts` выбирает реализацию по `data-mode.ts` (`demo/api.ts` — демо на локальных данных, `api.supabase.ts` — настоящий Supabase), auth context, React Query config.
 - `components/` — ErrorBoundary, keyboard-aware scroll, fallbacks.
 - `constants/` — цветовая тема.
 - `supabase/` — SQL-схема, RLS, storage buckets.
@@ -106,28 +118,35 @@ Storage buckets: `avatars`, `reports`
 
 - Node.js 18+
 - npm
-- Supabase проект (URL + anon key)
+- Supabase проект (URL + anon key) — только для настоящего бэкенд-режима; демо-режим работает без него
 
 ## Настройка
 
-1. Установите зависимости:
+### Демо-режим (по умолчанию)
 
-```bash
-npm install
-```
+Ничего настраивать не нужно: `npm install && npm start`, на экране входа —
+кнопки «Войти как демо-волонтёр» / «Войти как админ» (подсказка с паролями
+там же). Все данные генерируются в приложении относительно сегодняшнего
+дня и сбрасываются при перезагрузке.
 
-2. Создайте `.env` на основе `.env.example`:
+### Настоящий бэкенд-режим (Supabase)
+
+1. Создайте `.env` на основе `.env.example` и укажите режим `supabase`:
 
 ```env
+EXPO_PUBLIC_DATA_MODE=supabase
 EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-3. В Supabase SQL Editor выполните `supabase/schema.sql`.
+2. В Supabase SQL Editor целиком выполните `supabase/schema.sql` (таблицы, RLS,
+   триггеры защиты баллов и создания профиля, RPC атомарной модерации
+   `moderate_report`, unique-индекс отчётов). Файл идемпотентен: политики
+   пересоздаются через `drop policy if exists`.
 
-4. Включите Email signup в Supabase Auth.
+3. Включите Email signup в Supabase Auth.
 
-5. Перезапустите Expo после изменения `.env`.
+4. Перезапустите Expo после изменения `.env`.
 
 ## Запуск
 
@@ -152,10 +171,12 @@ npx expo start --web
 eas build -p android --profile preview
 ```
 
-### Линт
+### Линт, типы и тесты демо-слоя
 
 ```bash
 npm run lint
+npm run typecheck
+npm test
 ```
 
 ## Назначение админа
@@ -171,12 +192,7 @@ where id = 'your-user-uuid';
 - Запускайте команды из корня репозитория (где `package.json`).
 - `Bucket not found` — создайте buckets `avatars` и `reports` в Supabase Storage.
 - `row-level security policy` — проверьте RLS в `supabase/schema.sql`.
-- Рекомендуемый уникальный индекс против дублей отчётов:
-
-```sql
-create unique index if not exists reports_user_task_unique
-on public.reports (user_id, task_id);
-```
+- Уникальный индекс против дублей отчётов `reports_user_task_unique` уже включён в `supabase/schema.sql` (если в существующей БД есть дубли отчётов, их нужно удалить вручную перед применением).
 
 ## License
 

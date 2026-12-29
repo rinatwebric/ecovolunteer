@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState, useEffect } from "react";
-import { StyleSheet, Text, View, Pressable, ActivityIndicator, Platform } from "react-native";
+import { StyleSheet, Text, View, Pressable, ActivityIndicator } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,8 +18,9 @@ export default function LocationPickerScreen() {
   const [mapReady, setMapReady] = useState(false);
 
   const initialCoords = useMemo(() => {
-    const lat = Number(params.lat);
-    const lng = Number(params.lng);
+    // Number("") is 0, which would silently place the map in the ocean.
+    const lat = params.lat ? Number(params.lat) : NaN;
+    const lng = params.lng ? Number(params.lng) : NaN;
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       return { latitude: lat, longitude: lng };
     }

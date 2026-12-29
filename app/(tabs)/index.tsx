@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -105,13 +105,26 @@ function EventCard({ event }: { event: any }) {
 export default function EventsScreen() {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
 
-  const { data: events, isLoading, refetch, isRefetching } = useQuery({
-    queryKey: ["events", search, activeFilter],
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const {
+    data: events,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: ["events", debouncedSearch, activeFilter],
     queryFn: () =>
       api.getEvents({
-        search: search || undefined,
+        search: debouncedSearch || undefined,
         filter: activeFilter === "all" ? undefined : activeFilter,
       }),
   });
@@ -172,6 +185,17 @@ export default function EventsScreen() {
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.light.tint} />
+        </View>
+      ) : isError ? (
+        <View style={styles.emptyState}>
+          <Ionicons name="alert-circle-outline" size={48} color={Colors.light.danger} />
+          <Text style={styles.emptyTitle}>Не удалось загрузить события</Text>
+          <Text style={styles.emptySubtitle}>
+            {error instanceof Error ? error.message : "Проверьте соединение и попробуйте ещё раз"}
+          </Text>
+          <Pressable style={styles.retryButton} onPress={() => refetch()}>
+            <Text style={styles.retryText}>Повторить</Text>
+          </Pressable>
         </View>
       ) : (
         <FlatList
@@ -385,5 +409,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: Colors.light.textSecondary,
+    textAlign: "center",
+    paddingHorizontal: 16,
+  },
+  retryButton: {
+    marginTop: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.light.tint,
+  },
+  retryText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
   },
 });
