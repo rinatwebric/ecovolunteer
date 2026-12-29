@@ -24,7 +24,7 @@ import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
-import { PreferencesControls } from "@/components/PreferencesControls";
+import { PreferencesControls, HeaderPreferenceButtons } from "@/components/PreferencesControls";
 
 const STATUS_LABELS: Record<string, TranslationKey> = {
   pending: "status.pending",
@@ -155,13 +155,11 @@ export default function ProfileScreen() {
     return (
       <View style={[styles.container, { paddingTop: topInset }]}>
         <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <View style={styles.logoCircle}>
-              <Ionicons name="leaf" size={20} color={theme.tint} />
-            </View>
-            <Text style={styles.logoText}>{t("app.name")}</Text>
-          </View>
           <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
+          <HeaderPreferenceButtons />
+        </View>
+        <View style={styles.guestPreferences}>
+          <PreferencesControls />
         </View>
         <View style={styles.authPrompt}>
           <Ionicons name="person-circle-outline" size={64} color={theme.tabIconDefault} />
@@ -173,9 +171,6 @@ export default function ProfileScreen() {
           >
             <Text style={styles.authButtonText}>{t("common.signIn")}</Text>
           </Pressable>
-        </View>
-        <View style={styles.guestPreferences}>
-          <PreferencesControls />
         </View>
       </View>
     );
@@ -220,13 +215,8 @@ export default function ProfileScreen() {
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.header}>
-        <View style={styles.logoContainer}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={theme.tint} />
-          </View>
-          <Text style={styles.logoText}>{t("app.name")}</Text>
-        </View>
         <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
+        <HeaderPreferenceButtons />
       </View>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -463,34 +453,17 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     justifyContent: "center",
   },
   header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 4,
-    alignItems: "center",
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
     color: theme.text,
-    textAlign: "center",
-  },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  logoCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-    color: theme.tint,
-    marginTop: 6,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -504,7 +477,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   guestPreferences: {
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingTop: 8,
   },
   authTitle: {
     fontSize: 20,

@@ -213,12 +213,6 @@ export default function MapScreen() {
     return (
       <View style={[styles.container, { paddingTop: topInset }]}>
         <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <View style={styles.logoCircle}>
-              <Ionicons name="leaf" size={20} color={theme.tint} />
-            </View>
-            <Text style={styles.logoText}>{t("app.name")}</Text>
-          </View>
           <Text style={styles.headerTitle}>{t("map.title")}</Text>
         </View>
         {isLoading ? (
@@ -353,12 +347,6 @@ export default function MapScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.logoContainer}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={theme.tint} />
-          </View>
-          <Text style={styles.logoText}>{t("app.name")}</Text>
-        </View>
         <Text style={styles.headerTitle}>{t("map.title")}</Text>
       </View>
 
@@ -465,31 +453,11 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
-    alignItems: "center",
-  },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  logoCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-    color: theme.tint,
-    marginTop: 6,
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
     color: theme.text,
-    textAlign: "center",
   },
   center: {
     flex: 1,

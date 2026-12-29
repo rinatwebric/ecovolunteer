@@ -18,7 +18,7 @@ import { usePreferences } from "@/lib/preferences";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoMode } from "@/lib/data-mode";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
-import { PreferencesControls } from "@/components/PreferencesControls";
+import { HeaderPreferenceButtons } from "@/components/PreferencesControls";
 import { DEMO_ACCOUNTS } from "@/lib/demo/session";
 
 export default function AuthScreen() {
@@ -98,9 +98,12 @@ export default function AuthScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable style={styles.closeButton} onPress={goBackOrHome}>
-          <Ionicons name="close" size={24} color={theme.text} />
-        </Pressable>
+        <View style={styles.topRow}>
+          <Pressable style={styles.closeButton} onPress={goBackOrHome}>
+            <Ionicons name="close" size={24} color={theme.text} />
+          </Pressable>
+          <HeaderPreferenceButtons />
+        </View>
 
         <View style={styles.logoContainer}>
           <View style={styles.logoCircle}>
@@ -234,9 +237,6 @@ export default function AuthScreen() {
           </Pressable>
         </View>
 
-        <View style={{ marginTop: 20 }}>
-          <PreferencesControls />
-        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -251,8 +251,12 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 24,
   },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   closeButton: {
-    alignSelf: "flex-end",
     width: 40,
     height: 40,
     alignItems: "center",
