@@ -282,8 +282,7 @@ export default function AdminReportsScreen() {
                   {new Date(report.createdAt).toLocaleString(locale)}
                 </Text>
 
-                {(report.moderationStatus === "pending" ||
-                  report.moderationStatus === "rejected") && (
+                {report.moderationStatus === "pending" && (
                   <View style={styles.actionRow}>
                     <AnimatedPressable
                       style={styles.approveButton}

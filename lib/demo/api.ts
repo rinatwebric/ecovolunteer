@@ -492,15 +492,11 @@ export const demoApi = {
     const db = getDb();
     const report = db.reports.find((r) => r.id === id);
     if (!report) throw new Error(tCurrent("error.reportNotFound"));
+    if (report.moderation_status !== "pending") {
+      throw new Error(tCurrent("error.reportAlreadyModerated"));
+    }
     if (report.user_id === moderatorId) {
       throw new Error(tCurrent("error.cannotModerateOwn"));
-    }
-    if (
-      !approve &&
-      report.moderation_status === "approved" &&
-      (report.points_awarded ?? 0) > 0
-    ) {
-      throw new Error(tCurrent("error.cannotRejectApproved"));
     }
 
     if (!approve) {
@@ -509,10 +505,6 @@ export const demoApi = {
       report.moderation_reason_ru = reason || null;
       report.moderated_by = moderatorId;
       report.moderated_at = new Date().toISOString();
-      return report;
-    }
-
-    if (report.moderation_status === "approved" && (report.points_awarded ?? 0) > 0) {
       return report;
     }
 
