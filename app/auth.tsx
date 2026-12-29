@@ -19,7 +19,6 @@ import { useAuth } from "@/lib/auth-context";
 import { isDemoMode } from "@/lib/data-mode";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { HeaderPreferenceButtons } from "@/components/PreferencesControls";
-import { DEMO_ACCOUNTS } from "@/lib/demo/session";
 
 export default function AuthScreen() {
   const { theme, t } = usePreferences();
@@ -124,6 +123,8 @@ export default function AuthScreen() {
         ) : null}
 
         <View style={styles.form}>
+          <View>
+            <Text style={styles.inputLabel}>{t("auth.emailLabel")}</Text>
           <View style={styles.inputContainer}>
             <Ionicons name="mail-outline" size={18} color={theme.textSecondary} />
             <TextInput
@@ -138,8 +139,11 @@ export default function AuthScreen() {
               autoComplete="email"
             />
           </View>
+          </View>
 
           {!isLogin && (
+            <View>
+              <Text style={styles.inputLabel}>{t("auth.namePlaceholder")}</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="id-card-outline" size={18} color={theme.textSecondary} />
               <TextInput
@@ -151,8 +155,11 @@ export default function AuthScreen() {
                 autoCapitalize="words"
               />
             </View>
+            </View>
           )}
 
+          <View>
+            <Text style={styles.inputLabel}>{t("auth.passwordPlaceholder")}</Text>
           <View style={styles.inputContainer}>
             <Ionicons name="lock-closed-outline" size={18} color={theme.textSecondary} />
             <TextInput
@@ -164,8 +171,11 @@ export default function AuthScreen() {
               secureTextEntry
             />
           </View>
+          </View>
 
           {!isLogin && (
+            <View>
+              <Text style={styles.inputLabel}>{t("auth.cityPlaceholder")}</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="location-outline" size={18} color={theme.textSecondary} />
               <TextInput
@@ -175,6 +185,7 @@ export default function AuthScreen() {
                 value={city}
                 onChangeText={setCity}
               />
+            </View>
             </View>
           )}
 
@@ -194,14 +205,7 @@ export default function AuthScreen() {
 
           {isDemoMode ? (
             <View style={styles.demoBox}>
-              <Text style={styles.demoHint}>
-                {t("auth.demoHint", {
-                  volunteerEmail: DEMO_ACCOUNTS.volunteer.email,
-                  volunteerPassword: DEMO_ACCOUNTS.volunteer.password,
-                  adminEmail: DEMO_ACCOUNTS.admin.email,
-                  adminPassword: DEMO_ACCOUNTS.admin.password,
-                })}
-              </Text>
+              <Text style={styles.demoHint}>{t("auth.demoHint")}</Text>
               <AnimatedPressable
                 style={[styles.demoButton, loading && styles.submitButtonDisabled]}
                 onPress={() => handleDemoLogin("user")}
@@ -323,6 +327,12 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_400Regular",
     color: theme.text,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: theme.textSecondary,
+    marginBottom: 6,
   },
   submitButton: {
     backgroundColor: theme.tint,

@@ -79,7 +79,10 @@ function AnimatedProgressFill({ pct }: { pct: number }) {
 
   return (
     <View
-      style={[fillStyles.achievementProgressFill, { width: `${display * 100}%` }]}
+      style={[
+        fillStyles.achievementProgressFill,
+        { width: "100%", transform: [{ scaleX: display }], transformOrigin: "left center" },
+      ]}
     />
   );
 }
@@ -262,6 +265,19 @@ export default function ProfileScreen() {
     setEditing(true);
   };
 
+  const handleSignOut = () => {
+    if (Platform.OS === "web") {
+      if (window.confirm(`${t("profile.signOutConfirmTitle")} ${t("profile.signOutConfirmMessage")}`)) {
+        logout();
+      }
+      return;
+    }
+    Alert.alert(t("profile.signOutConfirmTitle"), t("profile.signOutConfirmMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("profile.signOut"), style: "destructive", onPress: logout },
+    ]);
+  };
+
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.header}>
@@ -288,28 +304,35 @@ export default function ProfileScreen() {
 
           {editing ? (
             <View style={styles.editForm}>
-              <TextInput
-                style={styles.editInput}
-                value={editName}
-                onChangeText={setEditName}
-                placeholder={t("profile.namePlaceholder")}
-                placeholderTextColor={theme.textSecondary}
-              />
-              <TextInput
-                style={styles.editInput}
-                value={editCity}
-                onChangeText={setEditCity}
-                placeholder={t("profile.cityPlaceholder")}
-                placeholderTextColor={theme.textSecondary}
-              />
+              <View>
+                <Text style={styles.editLabel}>{t("profile.namePlaceholder")}</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder={t("profile.namePlaceholder")}
+                  placeholderTextColor={theme.textSecondary}
+                />
+              </View>
+              <View>
+                <Text style={styles.editLabel}>{t("profile.cityPlaceholder")}</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editCity}
+                  onChangeText={setEditCity}
+                  placeholder={t("profile.cityPlaceholder")}
+                  placeholderTextColor={theme.textSecondary}
+                />
+              </View>
               <View style={styles.editActions}>
-                <Pressable
+                <AnimatedPressable
                   style={styles.editCancelButton}
                   onPress={() => setEditing(false)}
                 >
-                  <Ionicons name="close" size={20} color={theme.textSecondary} />
-                </Pressable>
-                <Pressable
+                  <Ionicons name="close" size={16} color={theme.textSecondary} />
+                  <Text style={styles.editCancelText}>{t("common.cancel")}</Text>
+                </AnimatedPressable>
+                <AnimatedPressable
                   style={styles.editSaveButton}
                   onPress={handleSaveProfile}
                   disabled={saving}
@@ -317,9 +340,12 @@ export default function ProfileScreen() {
                   {saving ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Ionicons name="checkmark" size={20} color="#fff" />
+                    <>
+                      <Ionicons name="checkmark" size={16} color="#fff" />
+                      <Text style={styles.editSaveText}>{t("common.save")}</Text>
+                    </>
                   )}
-                </Pressable>
+                </AnimatedPressable>
               </View>
             </View>
           ) : (
@@ -442,14 +468,10 @@ export default function ProfileScreen() {
               >
               <View style={styles.reportCard}>
                 <View style={styles.reportHeader}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      {
-                        backgroundColor:
-                          STATUS_COLORS[r.moderationStatus] || theme.textSecondary,
-                      },
-                    ]}
+                  <Ionicons
+                    name={r.moderationStatus === "approved" ? "checkmark-circle" : r.moderationStatus === "rejected" ? "close-circle" : "time-outline"}
+                    size={14}
+                    color={STATUS_COLORS[r.moderationStatus] || theme.textSecondary}
                   />
                   <Text style={styles.reportStatus}>
                     {t((STATUS_LABELS[r.moderationStatus] || "status.pending") as TranslationKey)}
@@ -482,10 +504,10 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        <Pressable style={styles.logoutButton} onPress={logout}>
+        <AnimatedPressable style={styles.logoutButton} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={18} color={theme.danger} />
           <Text style={styles.logoutText}>{t("profile.signOut")}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </ScrollView>
     </View>
   );
@@ -611,7 +633,13 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   editForm: {
     width: "100%",
     marginTop: 12,
-    gap: 8,
+    gap: 12,
+  },
+  editLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: theme.textSecondary,
+    marginBottom: 6,
   },
   editInput: {
     backgroundColor: theme.surface,
@@ -626,24 +654,40 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   editActions: {
     flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
+    gap: 10,
+    marginTop: 4,
   },
   editCancelButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.surfaceSecondary,
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.surface,
+  },
+  editCancelText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: theme.textSecondary,
   },
   editSaveButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.tint,
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: theme.tint,
+  },
+  editSaveText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
   },
   statsRow: {
     flexDirection: "row",
@@ -796,11 +840,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     gap: 6,
     marginBottom: 4,
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
   reportStatus: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
@@ -850,9 +889,13 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 14,
-    marginTop: 8,
+    gap: 8,
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.dangerLight,
+    backgroundColor: theme.surface,
+    marginTop: 16,
   },
   logoutText: {
     fontSize: 15,

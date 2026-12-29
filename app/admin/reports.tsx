@@ -228,32 +228,13 @@ export default function AdminReportsScreen() {
               >
               <View style={styles.reportCard}>
                 <View style={styles.reportHeader}>
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      {
-                        backgroundColor:
-                          STATUS_COLORS[report.moderationStatus] + "20",
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.statusDot,
-                        {
-                          backgroundColor:
-                            STATUS_COLORS[report.moderationStatus],
-                        },
-                      ]}
+                  <View style={styles.statusBadge}>
+                    <Ionicons
+                      name={report.moderationStatus === "approved" ? "checkmark-circle" : report.moderationStatus === "rejected" ? "close-circle" : "time-outline"}
+                      size={14}
+                      color={STATUS_COLORS[report.moderationStatus]}
                     />
-                    <Text
-                      style={[
-                        styles.statusText,
-                        {
-                          color: STATUS_COLORS[report.moderationStatus],
-                        },
-                      ]}
-                    >
+                    <Text style={styles.statusText}>
                       {t((STATUS_LABELS[report.moderationStatus] || "status.pending") as TranslationKey)}
                     </Text>
                   </View>
@@ -499,19 +480,12 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    gap: 6,
   },
   statusText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
+    color: theme.text,
   },
   pointsBadge: {
     flexDirection: "row",

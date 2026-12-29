@@ -777,10 +777,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     alignItems: "center",
     gap: 6,
     marginTop: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: theme.successLight,
   },
   reportedText: {
     fontSize: 13,
