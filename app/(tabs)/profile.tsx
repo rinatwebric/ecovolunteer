@@ -20,6 +20,8 @@ import { Image } from "expo-image";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
 const STATUS_COLORS: Record<string, string> = {
   pending: Colors.light.pending,
@@ -295,30 +297,30 @@ export default function ProfileScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Ionicons name="star" size={20} color={Colors.light.accent} />
-            <Text style={styles.statValue}>{user.pointsTotal}</Text>
+            <AnimatedNumber value={user.pointsTotal} style={styles.statValue} />
             <Text style={styles.statLabel}>Всего</Text>
           </View>
           <View style={styles.statCard}>
             <Ionicons name="calendar" size={20} color={Colors.light.tint} />
-            <Text style={styles.statValue}>{user.pointsWeek}</Text>
+            <AnimatedNumber value={user.pointsWeek} style={styles.statValue} />
             <Text style={styles.statLabel}>На этой неделе</Text>
           </View>
           <View style={styles.statCard}>
             <Ionicons name="trending-up" size={20} color={Colors.light.success} />
-            <Text style={styles.statValue}>{user.pointsMonth}</Text>
+            <AnimatedNumber value={user.pointsMonth} style={styles.statValue} />
             <Text style={styles.statLabel}>В этом месяце</Text>
           </View>
         </View>
 
         {user.isAdmin && (
-          <Pressable
+          <AnimatedPressable
             style={styles.adminButton}
             onPress={() => router.push("/admin")}
           >
             <Ionicons name="shield-checkmark" size={20} color="#fff" />
             <Text style={styles.adminButtonText}>Админ-панель</Text>
             <Ionicons name="chevron-forward" size={18} color="#fff" />
-          </Pressable>
+          </AnimatedPressable>
         )}
 
         <View style={styles.section}>

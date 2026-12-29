@@ -17,6 +17,8 @@ import { useFocusEffect } from "@react-navigation/native";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { Enter } from "@/components/Enter";
 
 const CATEGORY_ICONS: Record<string, string> = {
   cleanup: "trash-outline",
@@ -205,6 +207,7 @@ export default function EventDetailScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 80 }]}
       >
+        <Enter>
         <View style={styles.heroSection}>
           <View style={styles.heroIcon}>
             <Ionicons name={iconName as any} size={40} color={Colors.light.tint} />
@@ -213,6 +216,7 @@ export default function EventDetailScreen() {
             <Text style={styles.categoryText}>{categoryLabel}</Text>
           </View>
         </View>
+        </Enter>
 
         <Text style={styles.title}>{event.title}</Text>
         <Text style={styles.description}>{event.description}</Text>
@@ -289,16 +293,25 @@ export default function EventDetailScreen() {
         {participants && participants.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Участники</Text>
-            <Text style={styles.participantsText}>
+            <View style={styles.participantsWrap}>
               {participants
-                .map((p: any) => p.name)
-                .filter(Boolean)
-                .join(", ")}
-            </Text>
+                .filter((p: any) => p.name)
+                .map((p: any) => (
+                  <View key={p.id} style={styles.participantChip}>
+                    <View style={styles.participantAvatar}>
+                      <Text style={styles.participantInitial}>
+                        {String(p.name).trim().charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={styles.participantName}>{p.name}</Text>
+                  </View>
+                ))}
+            </View>
           </View>
         ) : null}
 
         {tasks && (
+          <Enter delay={70}>
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Задания</Text>
             {tasks.length === 0 ? (
@@ -355,7 +368,7 @@ export default function EventDetailScreen() {
                 {isJoined &&
                   (!reportsByTaskId.has(task.id) ||
                     reportsByTaskId.get(task.id)?.moderationStatus === "rejected") && (
-                  <Pressable
+                  <AnimatedPressable
                     style={styles.reportButton}
                     onPress={() => {
                       if (!user) {
@@ -371,7 +384,7 @@ export default function EventDetailScreen() {
                         ? "Отправить заново"
                         : "Отправить отчет"}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 )}
                 {isJoined &&
                   reportsByTaskId.has(task.id) &&
@@ -390,6 +403,7 @@ export default function EventDetailScreen() {
           </>
             )}
           </View>
+          </Enter>
         )}
       </ScrollView>
 
@@ -400,15 +414,15 @@ export default function EventDetailScreen() {
               <Text style={styles.joinButtonText}>Событие завершено</Text>
             </View>
           ) : (
-            <Pressable
+            <AnimatedPressable
               style={styles.joinButton}
               onPress={() => router.push("/auth")}
             >
               <Text style={styles.joinButtonText}>Войти, чтобы участвовать</Text>
-            </Pressable>
+            </AnimatedPressable>
           )
         ) : isJoined ? (
-          <Pressable
+          <AnimatedPressable
             style={[styles.joinButton, styles.leaveButton]}
             onPress={() => leaveMutation.mutate()}
             disabled={leaveMutation.isPending}
@@ -423,13 +437,13 @@ export default function EventDetailScreen() {
                 </Text>
               </>
             )}
-          </Pressable>
+          </AnimatedPressable>
         ) : isPast ? (
           <View style={[styles.joinButton, styles.joinButtonDisabled]}>
             <Text style={styles.joinButtonText}>Событие завершено</Text>
           </View>
         ) : (
-          <Pressable
+          <AnimatedPressable
             style={styles.joinButton}
             onPress={() => joinMutation.mutate()}
             disabled={joinMutation.isPending}
@@ -442,7 +456,7 @@ export default function EventDetailScreen() {
                 <Text style={styles.joinButtonText}>Участвовать</Text>
               </>
             )}
-          </Pressable>
+          </AnimatedPressable>
         )}
       </View>
     </View>
@@ -493,11 +507,40 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: Colors.light.danger,
   },
-  participantsText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: Colors.light.textSecondary,
-    lineHeight: 20,
+  participantsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  participantChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.light.surface,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: 999,
+    paddingLeft: 4,
+    paddingRight: 10,
+    paddingVertical: 4,
+  },
+  participantAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.light.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  participantInitial: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: Colors.light.tint,
+  },
+  participantName: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.text,
   },
   topBar: {
     flexDirection: "row",

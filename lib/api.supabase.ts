@@ -359,19 +359,19 @@ export const supabaseApi = {
     // changes per branch; the row is mapped to a common shape below.
     let query: any = supabase
       .from("profiles")
-      .select("id,name,points_total")
+      .select("id,name,points_total,avatar_url")
       .order("points_total", { ascending: false });
 
     if (period === "week") {
       query = supabase
         .from("profiles")
-        .select("id,name,points_week,week_key")
+        .select("id,name,points_week,week_key,avatar_url")
         .eq("week_key", weekKey)
         .order("points_week", { ascending: false });
     } else if (period === "month") {
       query = supabase
         .from("profiles")
-        .select("id,name,points_month,month_key")
+        .select("id,name,points_month,month_key,avatar_url")
         .eq("month_key", monthKey)
         .order("points_month", { ascending: false });
     }
@@ -382,6 +382,7 @@ export const supabaseApi = {
     return (data ?? []).map((row: any) => ({
       id: row.id,
       name: row.name,
+      avatarUrl: row.avatar_url ?? null,
       points:
         period === "week"
           ? row.points_week

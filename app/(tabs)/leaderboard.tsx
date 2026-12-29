@@ -12,9 +12,34 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Image } from "expo-image";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { Enter } from "@/components/Enter";
+
+const AVATAR_TINTS: [string, string][] = [
+  ["#E8F5EE", "#2D9F6F"],
+  ["#E0F2FE", "#0369A1"],
+  ["#FEF3C7", "#B45309"],
+  ["#FCE7F3", "#BE185D"],
+  ["#EDE9FE", "#6D28D9"],
+  ["#CCFBF1", "#0F766E"],
+];
+
+const tintForName = (name: string): [string, string] => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_TINTS[hash % AVATAR_TINTS.length];
+};
+
+const initialsOf = (name: string): string =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
 
 const PERIODS = [
   { key: "week", label: "Неделя" },
@@ -22,13 +47,14 @@ const PERIODS = [
   { key: "all", label: "За всё время" },
 ];
 
-function LeaderRow({ item, index }: { item: any; index: number }) {
+function LeaderRow({ item, index, isMe }: { item: any; index: number; isMe?: boolean }) {
   const rank = index + 1;
   const isTop3 = rank <= 3;
   const medalColors = ["#FFD700", "#C0C0C0", "#CD7F32"];
+  const [tintBg, tintText] = tintForName(item.name || "");
 
   return (
-    <View style={[styles.row, isTop3 && styles.rowTop3]}>
+    <View style={[styles.row, isTop3 && styles.rowTop3, isMe && styles.rowMe]}>
       <View
         style={[
           styles.rankBadge,
@@ -39,13 +65,20 @@ function LeaderRow({ item, index }: { item: any; index: number }) {
           {rank}
         </Text>
       </View>
-      <View style={styles.avatarPlaceholder}>
-        <Ionicons name="person" size={20} color={Colors.light.textSecondary} />
-      </View>
+      {item.avatarUrl ? (
+        <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
+      ) : (
+        <View style={[styles.avatarPlaceholder, { backgroundColor: tintBg }]}>
+          <Text style={[styles.avatarInitials, { color: tintText }]}>
+            {initialsOf(item.name || "?")}
+          </Text>
+        </View>
+      )}
       <View style={styles.rowContent}>
         <Text style={styles.rowName} numberOfLines={1}>
           {item.name}
         </Text>
+        {isMe ? <Text style={styles.youLabel}>Это вы</Text> : null}
       </View>
       <View style={styles.pointsBadge}>
         <Ionicons name="star" size={14} color={Colors.light.accent} />
@@ -116,7 +149,9 @@ export default function LeaderboardScreen() {
           data={leaders || []}
           keyExtractor={(item) => item.id}
           renderItem={({ item, index }) => (
-            <LeaderRow item={item} index={index} />
+            <Enter delay={Math.min(index, 8) * 45}>
+              <LeaderRow item={item} index={index} isMe={!!user && item.id === user.id} />
+            </Enter>
           )}
           contentContainerStyle={styles.listContent}
           contentInsetAdjustmentBehavior="automatic"
@@ -237,6 +272,26 @@ const styles = StyleSheet.create({
   rowTop3: {
     borderColor: Colors.light.tintLight,
   },
+  rowMe: {
+    borderColor: Colors.light.tint,
+    borderWidth: 1.5,
+  },
+  youLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: Colors.light.tint,
+    marginTop: 1,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 10,
+  },
+  avatarInitials: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
   rankBadge: {
     width: 30,
     height: 30,
@@ -265,6 +320,7 @@ const styles = StyleSheet.create({
   },
   rowContent: {
     flex: 1,
+    minWidth: 0,
   },
   rowName: {
     fontSize: 15,

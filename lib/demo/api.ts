@@ -282,6 +282,7 @@ export const demoApi = {
     return profiles.map((row) => ({
       id: row.id,
       name: row.name,
+      avatarUrl: row.avatar_url,
       points:
         period === "week" ? row.points_week : period === "month" ? row.points_month : row.points_total,
     }));

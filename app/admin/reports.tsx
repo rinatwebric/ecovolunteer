@@ -18,6 +18,7 @@ import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
 const STATUS_COLORS: Record<string, string> = {
   pending: Colors.light.pending,
@@ -286,22 +287,22 @@ export default function AdminReportsScreen() {
                 {(report.moderationStatus === "pending" ||
                   report.moderationStatus === "rejected") && (
                   <View style={styles.actionRow}>
-                    <Pressable
+                    <AnimatedPressable
                       style={styles.approveButton}
                       onPress={() => handleApprove(report.id)}
                       disabled={moderateMutation.isPending}
                     >
                       <Ionicons name="checkmark" size={18} color="#fff" />
                       <Text style={styles.approveText}>Одобрить</Text>
-                    </Pressable>
-                    <Pressable
+                    </AnimatedPressable>
+                    <AnimatedPressable
                       style={styles.rejectButton}
                       onPress={() => handleReject(report.id)}
                       disabled={moderateMutation.isPending}
                     >
                       <Ionicons name="close" size={18} color={Colors.light.danger} />
                       <Text style={styles.rejectText}>Отклонить</Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   </View>
                 )}
 

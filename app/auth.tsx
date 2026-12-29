@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoMode } from "@/lib/data-mode";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { DEMO_ACCOUNTS } from "@/lib/demo/session";
 
 export default function AuthScreen() {
@@ -170,7 +171,7 @@ export default function AuthScreen() {
             </View>
           )}
 
-          <Pressable
+          <AnimatedPressable
             style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             disabled={loading}
@@ -182,7 +183,7 @@ export default function AuthScreen() {
                 {isLogin ? "Войти" : "Зарегистрироваться"}
               </Text>
             )}
-          </Pressable>
+          </AnimatedPressable>
 
           {isDemoMode ? (
             <View style={styles.demoBox}>
@@ -191,20 +192,20 @@ export default function AuthScreen() {
                 волонтёра: {DEMO_ACCOUNTS.volunteer.email} / {DEMO_ACCOUNTS.volunteer.password}.
                 Админ: {DEMO_ACCOUNTS.admin.email} / {DEMO_ACCOUNTS.admin.password}.
               </Text>
-              <Pressable
+              <AnimatedPressable
                 style={[styles.demoButton, loading && styles.submitButtonDisabled]}
                 onPress={() => handleDemoLogin("user")}
                 disabled={loading}
               >
                 <Text style={styles.demoButtonText}>Войти как демо-волонтёр</Text>
-              </Pressable>
-              <Pressable
+              </AnimatedPressable>
+              <AnimatedPressable
                 style={[styles.demoButtonOutline, loading && styles.submitButtonDisabled]}
                 onPress={() => handleDemoLogin("admin")}
                 disabled={loading}
               >
                 <Text style={styles.demoButtonOutlineText}>Войти как админ</Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
           ) : null}
 

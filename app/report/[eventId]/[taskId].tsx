@@ -20,6 +20,7 @@ import { Image } from "expo-image";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
 export default function ReportScreen() {
   const { eventId, taskId } = useLocalSearchParams<{
@@ -252,7 +253,7 @@ export default function ReportScreen() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: bottomInset + 8 }]}>
-        <Pressable
+        <AnimatedPressable
           style={[
             styles.submitButton,
             (submitting || alreadyReported || reportLoading) && styles.submitDisabled,
@@ -270,7 +271,7 @@ export default function ReportScreen() {
               </Text>
             </>
           )}
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </View>
   );

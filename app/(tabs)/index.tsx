@@ -6,9 +6,9 @@ import {
   FlatList,
   TextInput,
   Pressable,
-  ActivityIndicator,
   RefreshControl,
   Platform,
+  ScrollView,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -16,6 +16,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
+import { Enter } from "@/components/Enter";
+import { Skeleton } from "@/components/Skeleton";
 
 const FILTERS = [
   { key: "all", label: "Все" },
@@ -97,7 +99,9 @@ function EventCard({ event }: { event: any }) {
           </View>
         )}
       </View>
-      <Ionicons name="chevron-forward" size={20} color={Colors.light.tabIconDefault} />
+      <View style={styles.cardChevron}>
+        <Ionicons name="chevron-forward" size={20} color={Colors.light.tabIconDefault} />
+      </View>
     </Pressable>
   );
 }
@@ -160,7 +164,12 @@ export default function EventsScreen() {
         )}
       </View>
 
-      <View style={styles.filtersRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filtersScroll}
+        contentContainerStyle={styles.filtersRow}
+      >
         {FILTERS.map((f) => (
           <Pressable
             key={f.key}
@@ -180,11 +189,13 @@ export default function EventsScreen() {
             </Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
       {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.tint} />
+        <View style={styles.listContent}>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} height={94} style={{ marginTop: 10 }} />
+          ))}
         </View>
       ) : isError ? (
         <View style={styles.emptyState}>
@@ -201,7 +212,11 @@ export default function EventsScreen() {
         <FlatList
           data={events || []}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <EventCard event={item} />}
+          renderItem={({ item, index }) => (
+            <Enter delay={Math.min(index, 6) * 55}>
+              <EventCard event={item} />
+            </Enter>
+          )}
           contentContainerStyle={styles.listContent}
           scrollEnabled={!!(events && events.length > 0)}
           refreshControl={
@@ -287,14 +302,17 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.light.text,
   },
+  filtersScroll: {
+    marginTop: 12,
+    marginBottom: 8,
+  },
   filtersRow: {
     flexDirection: "row",
     paddingHorizontal: 20,
-    marginTop: 12,
-    marginBottom: 8,
     gap: 8,
   },
   filterChip: {
+    flexShrink: 0,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -342,6 +360,11 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     flex: 1,
+    minWidth: 0,
+  },
+  cardChevron: {
+    flexShrink: 0,
+    marginLeft: 2,
   },
   cardTitle: {
     fontSize: 16,
