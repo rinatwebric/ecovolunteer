@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -64,6 +64,24 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
+
+  // Expo's static HTML rendering drops <link rel="icon"> from +html.tsx;
+  // register the favicon set at runtime instead (svg + ico + apple-touch).
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const addLink = (rel: string, href: string, type?: string, sizes?: string) => {
+      if (document.querySelector(`link[rel="${rel}"][href="${href}"]`)) return;
+      const link = document.createElement("link");
+      link.rel = rel;
+      link.href = href;
+      if (type) link.type = type;
+      if (sizes) link.setAttribute("sizes", sizes);
+      document.head.appendChild(link);
+    };
+    addLink("icon", "/favicon.svg", "image/svg+xml");
+    addLink("icon", "/favicon.ico", undefined, "16x16 32x32 48x48");
+    addLink("apple-touch-icon", "/apple-touch-icon.png");
+  }, []);
 
   if (!fontsLoaded) return null;
 

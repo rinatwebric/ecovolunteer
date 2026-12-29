@@ -244,6 +244,8 @@ create trigger on_auth_user_created
 
 -- 3) Atomic moderation: locks the report row, blocks self-moderation and
 --    awards points exactly once with an atomic counter increment.
+--    Moderation is final: only pending reports can be decided; approved
+--    and rejected reports reject any further moderation attempt.
 --    Week keys use ISO format and must match lib/date-keys.ts.
 create or replace function public.moderate_report(
   p_report_id uuid,
@@ -273,14 +275,15 @@ begin
     raise exception 'Отчет не найден';
   end if;
 
+  if v_report.moderation_status <> 'pending' then
+    raise exception 'Отчет уже прошел модерацию';
+  end if;
+
   if v_report.user_id = auth.uid() then
     raise exception 'Нельзя модерировать собственный отчет';
   end if;
 
   if not p_approve then
-    if v_report.moderation_status = 'approved' and coalesce(v_report.points_awarded, 0) > 0 then
-      raise exception 'Нельзя отклонить одобренный отчет';
-    end if;
     update public.reports
        set moderation_status = 'rejected',
            moderation_reason = p_reason,
@@ -288,10 +291,6 @@ begin
            moderated_at = now()
      where id = p_report_id
      returning * into v_report;
-    return v_report;
-  end if;
-
-  if v_report.moderation_status = 'approved' and coalesce(v_report.points_awarded, 0) > 0 then
     return v_report;
   end if;
 

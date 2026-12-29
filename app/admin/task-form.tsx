@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,6 +16,7 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
 import { api } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export default function TaskFormScreen() {
   const { theme, t } = usePreferences();
@@ -38,15 +38,18 @@ export default function TaskFormScreen() {
   const [description, setDescription] = useState("");
   const [points, setPoints] = useState("10");
   const [saving, setSaving] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [alertDialog, setAlertDialog] = useState<{ title: string; message: string } | null>(null);
 
   const handleCreateTask = async () => {
     if (!title.trim() || !description.trim()) {
-      Alert.alert(t("common.error"), t("task.fillAllFields"));
+      setAlertDialog({ title: t("common.error"), message: t("task.fillAllFields") });
       return;
     }
     const pts = parseInt(points);
     if (isNaN(pts) || pts <= 0) {
-      Alert.alert(t("common.error"), t("task.pointsPositive"));
+      setAlertDialog({ title: t("common.error"), message: t("task.pointsPositive") });
       return;
     }
     setSaving(true);
@@ -62,36 +65,27 @@ export default function TaskFormScreen() {
       setPoints("10");
       qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
     } catch (err: any) {
-      Alert.alert(t("common.error"), err.message || t("task.createFailed"));
+      setAlertDialog({ title: t("common.error"), message: err.message || t("task.createFailed") });
     }
     setSaving(false);
   };
 
-  const handleDeleteTask = async (taskId: string) => {
-    const doDelete = async () => {
-      try {
-        await api.adminDeleteTask(taskId);
-        qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
-      } catch (err: any) {
-        Alert.alert(t("common.error"), err?.message || t("task.deleteFailed"));
-      }
-    };
+  const handleDeleteTask = (taskId: string) => {
+    setPendingDeleteId(taskId);
+    setShowDeleteConfirm(true);
+  };
 
-    if (Platform.OS === "web") {
-      if (window.confirm(t("task.deleteConfirmTitle"))) {
-        await doDelete();
-      }
-      return;
+  const doDeleteTask = async () => {
+    const taskId = pendingDeleteId;
+    setShowDeleteConfirm(false);
+    setPendingDeleteId(null);
+    if (!taskId) return;
+    try {
+      await api.adminDeleteTask(taskId);
+      qc.invalidateQueries({ queryKey: ["event-tasks", eventId] });
+    } catch (err: any) {
+      setAlertDialog({ title: t("common.error"), message: err?.message || t("task.deleteFailed") });
     }
-
-    Alert.alert(t("task.deleteConfirmTitle"), t("task.deleteConfirmMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.delete"),
-        style: "destructive",
-        onPress: doDelete,
-      },
-    ]);
   };
 
   const topInset = Platform.OS === "web" ? 0 : insets.top;
@@ -107,6 +101,23 @@ export default function TaskFormScreen() {
 
   return (
     <View style={styles.container}>
+      <ConfirmDialog
+        visible={showDeleteConfirm}
+        title={t("task.deleteConfirmTitle")}
+        message={t("task.deleteConfirmMessage")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={doDeleteTask}
+      />
+      <ConfirmDialog
+        visible={!!alertDialog}
+        title={alertDialog?.title ?? ""}
+        message={alertDialog?.message}
+        confirmLabel={t("common.ok")}
+        onConfirm={() => setAlertDialog(null)}
+      />
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
           <Ionicons name="arrow-back" size={22} color={theme.text} />

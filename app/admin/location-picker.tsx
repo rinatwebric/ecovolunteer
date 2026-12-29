@@ -9,7 +9,7 @@ import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
 import { setPendingLocation } from "@/lib/location-store";
 
-const DEFAULT_COORDS = { latitude: 55.7558, longitude: 37.6173 };
+const DEFAULT_COORDS = { latitude: 30.2672, longitude: -97.7431 };
 
 export default function LocationPickerScreen() {
   const { theme, t } = usePreferences();

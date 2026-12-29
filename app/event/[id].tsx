@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
 } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -21,6 +20,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { Enter } from "@/components/Enter";
+import Animated, { ZoomIn, useReducedMotion } from "react-native-reanimated";
 
 const CATEGORY_ICONS: Record<string, string> = {
   cleanup: "trash-outline",
@@ -44,6 +44,7 @@ const CATEGORY_LABELS: Record<string, TranslationKey> = {
 
 export default function EventDetailScreen() {
   const { theme, t, locale } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -139,7 +140,7 @@ export default function EventDetailScreen() {
       });
       qc.invalidateQueries({ queryKey: ["event-tasks", id] });
     } catch (err: any) {
-      Alert.alert(t("common.error"), err?.message || t("task.createFailed"));
+      setActionError(err?.message || t("task.createFailed"));
     }
     setCreatingDefaultTask(false);
   };
@@ -391,14 +392,17 @@ export default function EventDetailScreen() {
                 {isJoined &&
                   reportsByTaskId.has(task.id) &&
                   reportsByTaskId.get(task.id)?.moderationStatus !== "rejected" && (
-                    <View style={styles.reportedBadge}>
+                    <Animated.View
+                      entering={reduceMotion ? undefined : ZoomIn.springify().damping(15)}
+                      style={styles.reportedBadge}
+                    >
                       <Ionicons name="checkmark-circle" size={16} color={theme.success} />
                       <Text style={styles.reportedText}>
                         {reportsByTaskId.get(task.id)?.moderationStatus === "approved"
                           ? t("event.reportApproved")
                           : t("event.reportSent")}
                       </Text>
-                    </View>
+                    </Animated.View>
                   )}
               </View>
             ))}
@@ -772,10 +776,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     alignItems: "center",
     gap: 6,
     marginTop: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: theme.successLight,
   },
   reportedText: {
     fontSize: 13,

@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -22,6 +21,7 @@ import { usePreferences } from "@/lib/preferences";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export default function ReportScreen() {
   const { theme, t } = usePreferences();
@@ -42,6 +42,11 @@ export default function ReportScreen() {
   } | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [infoDialog, setInfoDialog] = useState<{
+    title: string;
+    message: string;
+    onConfirm?: () => void;
+  } | null>(null);
 
   const { data: existingReport, isLoading: reportLoading } = useQuery({
     queryKey: ["my-report-task", taskId],
@@ -104,11 +109,11 @@ export default function ReportScreen() {
 
   const handleSubmit = async () => {
     if (alreadyReported) {
-      Alert.alert(t("report.alreadySentTitle"), t("report.alreadySentMessage"));
+      setInfoDialog({ title: t("report.alreadySentTitle"), message: t("report.alreadySentMessage") });
       return;
     }
     if (photos.length === 0) {
-      Alert.alert(t("report.needTitle"), t("report.addPhotoFirst"));
+      setInfoDialog({ title: t("report.needTitle"), message: t("report.addPhotoFirst") });
       return;
     }
     setSubmitting(true);
@@ -126,20 +131,19 @@ export default function ReportScreen() {
       qc.invalidateQueries({ queryKey: ["my-reports"] });
       qc.invalidateQueries({ queryKey: ["my-reports-event", eventId] });
       qc.invalidateQueries({ queryKey: ["my-report-task", taskId] });
-      if (Platform.OS === "web") {
-        // Alert callbacks are unreliable on web; navigate directly.
-        if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.replace(`/event/${eventId}`);
-        }
-      } else {
-        Alert.alert(t("common.done"), t("report.sentMessage"), [
-          { text: t("common.ok"), onPress: () => router.back() },
-        ]);
-      }
+      setInfoDialog({
+        title: t("common.done"),
+        message: t("report.sentMessage"),
+        onConfirm: () => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace(`/event/${eventId}`);
+          }
+        },
+      });
     } catch (err: any) {
-      Alert.alert(t("common.error"), err.message || t("report.sendFailed"));
+      setInfoDialog({ title: t("common.error"), message: err.message || t("report.sendFailed") });
     }
     setSubmitting(false);
   };
@@ -149,6 +153,17 @@ export default function ReportScreen() {
 
   return (
     <View style={styles.container}>
+      <ConfirmDialog
+        visible={!!infoDialog}
+        title={infoDialog?.title ?? ""}
+        message={infoDialog?.message}
+        confirmLabel={t("common.ok")}
+        onConfirm={() => {
+          const cb = infoDialog?.onConfirm;
+          setInfoDialog(null);
+          cb?.();
+        }}
+      />
       <View style={[styles.topBar, { paddingTop: topInset }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={22} color={theme.text} />

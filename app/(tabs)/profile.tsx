@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,7 +8,6 @@ import {
   ScrollView,
   Platform,
   TextInput,
-  Alert,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -24,7 +23,15 @@ import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
-import { PreferencesControls } from "@/components/PreferencesControls";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { HeaderPreferenceButtons } from "@/components/PreferencesControls";
+import { Enter } from "@/components/Enter";
+import Animated, {
+  FadeInUp,
+  FadeOut,
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 const STATUS_LABELS: Record<string, TranslationKey> = {
   pending: "status.pending",
@@ -32,8 +39,57 @@ const STATUS_LABELS: Record<string, TranslationKey> = {
   rejected: "status.rejected",
 };
 
+function AnimatedProgressFill({ pct }: { pct: number }) {
+  const { theme } = usePreferences();
+  const fillStyles = useMemo(() => createStyles(theme), [theme]);
+  const reduceMotion = useReducedMotion();
+  const [display, setDisplay] = useState(reduceMotion ? pct : 0);
+  const previousRef = useRef(0);
+
+  // Wall-clock interval (not rAF/Reanimated timing): lands on the final
+  // width even in background tabs where rAF pauses.
+  useEffect(() => {
+    if (reduceMotion) {
+      previousRef.current = pct;
+      setDisplay(pct);
+      return;
+    }
+    const from = previousRef.current;
+    if (from === pct) {
+      setDisplay(pct);
+      return;
+    }
+    const duration = 900;
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(from + (pct - from) * eased);
+      if (t >= 1) {
+        clearInterval(timer);
+        previousRef.current = pct;
+        setDisplay(pct);
+      }
+    }, 16);
+    return () => {
+      clearInterval(timer);
+      previousRef.current = pct;
+    };
+  }, [pct, reduceMotion]);
+
+  return (
+    <View
+      style={[
+        fillStyles.achievementProgressFill,
+        { width: "100%", transform: [{ scaleX: display }], transformOrigin: "left center" },
+      ]}
+    />
+  );
+}
+
 export default function ProfileScreen() {
   const { theme, t, locale } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const STATUS_COLORS: Record<string, string> = {
     pending: theme.pending,
@@ -46,6 +102,8 @@ export default function ProfileScreen() {
   const [editName, setEditName] = useState("");
   const [editCity, setEditCity] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [alertDialog, setAlertDialog] = useState<{ title: string; message: string } | null>(null);
 
   const { data: reports, isLoading: reportsLoading, refetch: refetchReports } = useQuery({
     queryKey: ["my-reports"],
@@ -155,13 +213,8 @@ export default function ProfileScreen() {
     return (
       <View style={[styles.container, { paddingTop: topInset }]}>
         <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <View style={styles.logoCircle}>
-              <Ionicons name="leaf" size={20} color={theme.tint} />
-            </View>
-            <Text style={styles.logoText}>{t("app.name")}</Text>
-          </View>
           <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
+          <HeaderPreferenceButtons />
         </View>
         <View style={styles.authPrompt}>
           <Ionicons name="person-circle-outline" size={64} color={theme.tabIconDefault} />
@@ -173,9 +226,6 @@ export default function ProfileScreen() {
           >
             <Text style={styles.authButtonText}>{t("common.signIn")}</Text>
           </Pressable>
-        </View>
-        <View style={styles.guestPreferences}>
-          <PreferencesControls />
         </View>
       </View>
     );
@@ -195,7 +245,7 @@ export default function ProfileScreen() {
         await refreshUser();
       }
     } catch (err: any) {
-      Alert.alert(t("common.error"), err?.message || t("profile.photoLoadError"));
+      setAlertDialog({ title: t("common.error"), message: err?.message || t("profile.photoLoadError") });
     }
   };
 
@@ -206,7 +256,7 @@ export default function ProfileScreen() {
       await refreshUser();
       setEditing(false);
     } catch {
-      Alert.alert(t("common.error"), t("profile.updateError"));
+      setAlertDialog({ title: t("common.error"), message: t("profile.updateError") });
     }
     setSaving(false);
   };
@@ -217,16 +267,13 @@ export default function ProfileScreen() {
     setEditing(true);
   };
 
+  const handleSignOut = () => setShowSignOutConfirm(true);
+
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.header}>
-        <View style={styles.logoContainer}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="leaf" size={20} color={theme.tint} />
-          </View>
-          <Text style={styles.logoText}>{t("app.name")}</Text>
-        </View>
         <Text style={styles.headerTitle}>{t("tab.profile")}</Text>
+        <HeaderPreferenceButtons />
       </View>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -248,28 +295,35 @@ export default function ProfileScreen() {
 
           {editing ? (
             <View style={styles.editForm}>
-              <TextInput
-                style={styles.editInput}
-                value={editName}
-                onChangeText={setEditName}
-                placeholder={t("profile.namePlaceholder")}
-                placeholderTextColor={theme.textSecondary}
-              />
-              <TextInput
-                style={styles.editInput}
-                value={editCity}
-                onChangeText={setEditCity}
-                placeholder={t("profile.cityPlaceholder")}
-                placeholderTextColor={theme.textSecondary}
-              />
+              <View>
+                <Text style={styles.editLabel}>{t("profile.namePlaceholder")}</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder={t("profile.namePlaceholder")}
+                  placeholderTextColor={theme.textSecondary}
+                />
+              </View>
+              <View>
+                <Text style={styles.editLabel}>{t("profile.cityPlaceholder")}</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={editCity}
+                  onChangeText={setEditCity}
+                  placeholder={t("profile.cityPlaceholder")}
+                  placeholderTextColor={theme.textSecondary}
+                />
+              </View>
               <View style={styles.editActions}>
-                <Pressable
+                <AnimatedPressable
                   style={styles.editCancelButton}
                   onPress={() => setEditing(false)}
                 >
-                  <Ionicons name="close" size={20} color={theme.textSecondary} />
-                </Pressable>
-                <Pressable
+                  <Ionicons name="close" size={16} color={theme.textSecondary} />
+                  <Text style={styles.editCancelText}>{t("common.cancel")}</Text>
+                </AnimatedPressable>
+                <AnimatedPressable
                   style={styles.editSaveButton}
                   onPress={handleSaveProfile}
                   disabled={saving}
@@ -277,9 +331,12 @@ export default function ProfileScreen() {
                   {saving ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Ionicons name="checkmark" size={20} color="#fff" />
+                    <>
+                      <Ionicons name="checkmark" size={16} color="#fff" />
+                      <Text style={styles.editSaveText}>{t("common.save")}</Text>
+                    </>
                   )}
-                </Pressable>
+                </AnimatedPressable>
               </View>
             </View>
           ) : (
@@ -329,11 +386,6 @@ export default function ProfileScreen() {
         )}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("preferences.title")}</Text>
-          <PreferencesControls />
-        </View>
-
-        <View style={styles.section}>
           <View style={styles.achievementsHeader}>
             <Text style={styles.sectionTitle}>{t("profile.achievements")}</Text>
             <View style={styles.achievementsCount}>
@@ -344,12 +396,12 @@ export default function ProfileScreen() {
             </View>
           </View>
           <View style={styles.achievementsList}>
-            {achievements.map((item) => {
+            {achievements.map((item, index) => {
               const progressPct =
                 item.target > 0 ? Math.min(1, item.progress / item.target) : 0;
               return (
+                <Enter key={item.id} delay={Math.min(index, 6) * 55}>
                 <View
-                  key={item.id}
                   style={[
                     styles.achievementCard,
                     item.unlocked && styles.achievementCardUnlocked,
@@ -371,18 +423,14 @@ export default function ProfileScreen() {
                     <Text style={styles.achievementTitle}>{item.title}</Text>
                     <Text style={styles.achievementDesc}>{item.description}</Text>
                     <View style={styles.achievementProgress}>
-                      <View
-                        style={[
-                          styles.achievementProgressFill,
-                          { width: `${progressPct * 100}%` },
-                        ]}
-                      />
+                      <AnimatedProgressFill pct={progressPct} />
                     </View>
                     <Text style={styles.achievementProgressText}>
                       {item.progress}/{item.target}
                     </Text>
                   </View>
                 </View>
+                </Enter>
               );
             })}
           </View>
@@ -402,17 +450,19 @@ export default function ProfileScreen() {
               <Text style={styles.emptyText}>{t("profile.noReportsYet")}</Text>
             </View>
           ) : (
-            reports.map((r: any) => (
-              <View key={r.id} style={styles.reportCard}>
+            reports.map((r: any, index: number) => (
+              <Animated.View
+                key={r.id}
+                entering={reduceMotion ? undefined : FadeInUp.duration(220).delay(Math.min(index, 5) * 50)}
+                exiting={reduceMotion ? undefined : FadeOut.duration(180)}
+                layout={reduceMotion ? undefined : LinearTransition.springify().damping(20)}
+              >
+              <View style={styles.reportCard}>
                 <View style={styles.reportHeader}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      {
-                        backgroundColor:
-                          STATUS_COLORS[r.moderationStatus] || theme.textSecondary,
-                      },
-                    ]}
+                  <Ionicons
+                    name={r.moderationStatus === "approved" ? "checkmark-circle" : r.moderationStatus === "rejected" ? "close-circle" : "time-outline"}
+                    size={14}
+                    color={STATUS_COLORS[r.moderationStatus] || theme.textSecondary}
                   />
                   <Text style={styles.reportStatus}>
                     {t((STATUS_LABELS[r.moderationStatus] || "status.pending") as TranslationKey)}
@@ -440,15 +490,37 @@ export default function ProfileScreen() {
                   {new Date(r.createdAt).toLocaleDateString(locale)}
                 </Text>
               </View>
+              </Animated.View>
             ))
           )}
         </View>
 
-        <Pressable style={styles.logoutButton} onPress={logout}>
+        <AnimatedPressable style={styles.logoutButton} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={18} color={theme.danger} />
           <Text style={styles.logoutText}>{t("profile.signOut")}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={showSignOutConfirm}
+        title={t("profile.signOutConfirmTitle")}
+        message={t("profile.signOutConfirmMessage")}
+        confirmLabel={t("profile.signOut")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        onCancel={() => setShowSignOutConfirm(false)}
+        onConfirm={() => {
+          setShowSignOutConfirm(false);
+          logout();
+        }}
+      />
+      <ConfirmDialog
+        visible={!!alertDialog}
+        title={alertDialog?.title ?? ""}
+        message={alertDialog?.message}
+        confirmLabel={t("common.ok")}
+        onConfirm={() => setAlertDialog(null)}
+      />
     </View>
   );
 }
@@ -463,34 +535,17 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     justifyContent: "center",
   },
   header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 4,
-    alignItems: "center",
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
     color: theme.text,
-    textAlign: "center",
-  },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  logoCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-    color: theme.tint,
-    marginTop: 6,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -501,10 +556,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-  },
-  guestPreferences: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
   },
   authTitle: {
     fontSize: 20,
@@ -594,7 +645,13 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   editForm: {
     width: "100%",
     marginTop: 12,
-    gap: 8,
+    gap: 12,
+  },
+  editLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: theme.textSecondary,
+    marginBottom: 6,
   },
   editInput: {
     backgroundColor: theme.surface,
@@ -609,24 +666,40 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   editActions: {
     flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
+    gap: 10,
+    marginTop: 4,
   },
   editCancelButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.surfaceSecondary,
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.surface,
+  },
+  editCancelText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: theme.textSecondary,
   },
   editSaveButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.tint,
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: theme.tint,
+  },
+  editSaveText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
   },
   statsRow: {
     flexDirection: "row",
@@ -702,7 +775,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   achievementCardUnlocked: {
     borderColor: theme.tint,
-    backgroundColor: "#F4FBF8",
+    backgroundColor: theme.tintLight,
   },
   achievementIconWrap: {
     width: 36,
@@ -779,11 +852,6 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     gap: 6,
     marginBottom: 4,
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
   reportStatus: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
@@ -833,9 +901,13 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 14,
-    marginTop: 8,
+    gap: 8,
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.dangerLight,
+    backgroundColor: theme.surface,
+    marginTop: 16,
   },
   logoutText: {
     fontSize: 15,

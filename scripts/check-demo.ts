@@ -86,10 +86,14 @@ const main = async () => {
   const afterApprove = getDb().profiles.find((p) => p.id === DEMO_ACCOUNTS.volunteer.id)!
     .points_total;
   assert.equal(afterApprove, before + 25, "approve awards task points once");
-  await demoApi.adminModerateReport(submitted.id, true);
+  await assert.rejects(
+    () => demoApi.adminModerateReport(submitted.id, true),
+    /already been moderated/,
+    "second moderation attempt blocked"
+  );
   const afterSecond = getDb().profiles.find((p) => p.id === DEMO_ACCOUNTS.volunteer.id)!
     .points_total;
-  assert.equal(afterSecond, afterApprove, "second approve is idempotent");
+  assert.equal(afterSecond, afterApprove, "points unchanged after blocked re-moderation");
   console.log("ok - moderation awards once");
 
   await assert.rejects(
@@ -112,6 +116,15 @@ const main = async () => {
     "self-moderation blocked"
   );
   console.log("ok - self-moderation blocked");
+
+  // Moderation is final: a rejected report cannot be flipped by the admin.
+  setDemoUserId(DEMO_ACCOUNTS.admin.id);
+  await assert.rejects(
+    () => demoApi.adminModerateReport("report-4", true),
+    /already been moderated/,
+    "rejected report cannot be re-moderated"
+  );
+  console.log("ok - moderated report is final");
 
   // Rejected report can be resubmitted (seed report-4 belongs to vol-3).
   setDemoUserId("vol-3");

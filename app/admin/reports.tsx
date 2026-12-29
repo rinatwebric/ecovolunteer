@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
-  Alert,
   TextInput,
   Modal,
 } from "react-native";
@@ -22,6 +21,13 @@ import type { TranslationKey } from "@/lib/i18n";
 import { tCurrent } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import Animated, {
+  FadeInUp,
+  FadeOut,
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 const STATUS_LABELS: Record<string, TranslationKey> = {
   pending: "status.pending",
@@ -52,6 +58,7 @@ const formatGeo = (report: any): string | null => {
 
 export default function AdminReportsScreen() {
   const { theme, t, locale } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const STATUS_COLORS: Record<string, string> = {
     pending: theme.pending,
@@ -62,6 +69,7 @@ export default function AdminReportsScreen() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [alertDialog, setAlertDialog] = useState<{ title: string; message: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
 
@@ -90,10 +98,10 @@ export default function AdminReportsScreen() {
       reason?: string;
     }) => api.adminModerateReport(id, approve, reason),
     onError: (err: any) => {
-      Alert.alert(
-        t("common.error"),
-        err?.message || t("reports.updateFailed")
-      );
+      setAlertDialog({
+        title: t("common.error"),
+        message: err?.message || t("reports.updateFailed"),
+      });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-reports"] });
@@ -212,35 +220,22 @@ export default function AdminReportsScreen() {
               </Text>
             </View>
           ) : (
-            reports.map((report: any) => (
-              <View key={report.id} style={styles.reportCard}>
+            reports.map((report: any, index: number) => (
+              <Animated.View
+                key={report.id}
+                entering={reduceMotion ? undefined : FadeInUp.duration(220).delay(Math.min(index, 5) * 50)}
+                exiting={reduceMotion ? undefined : FadeOut.duration(180)}
+                layout={reduceMotion ? undefined : LinearTransition.springify().damping(20)}
+              >
+              <View style={styles.reportCard}>
                 <View style={styles.reportHeader}>
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      {
-                        backgroundColor:
-                          STATUS_COLORS[report.moderationStatus] + "20",
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.statusDot,
-                        {
-                          backgroundColor:
-                            STATUS_COLORS[report.moderationStatus],
-                        },
-                      ]}
+                  <View style={styles.statusBadge}>
+                    <Ionicons
+                      name={report.moderationStatus === "approved" ? "checkmark-circle" : report.moderationStatus === "rejected" ? "close-circle" : "time-outline"}
+                      size={14}
+                      color={STATUS_COLORS[report.moderationStatus]}
                     />
-                    <Text
-                      style={[
-                        styles.statusText,
-                        {
-                          color: STATUS_COLORS[report.moderationStatus],
-                        },
-                      ]}
-                    >
+                    <Text style={styles.statusText}>
                       {t((STATUS_LABELS[report.moderationStatus] || "status.pending") as TranslationKey)}
                     </Text>
                   </View>
@@ -287,8 +282,7 @@ export default function AdminReportsScreen() {
                   {new Date(report.createdAt).toLocaleString(locale)}
                 </Text>
 
-                {(report.moderationStatus === "pending" ||
-                  report.moderationStatus === "rejected") && (
+                {report.moderationStatus === "pending" && (
                   <View style={styles.actionRow}>
                     <AnimatedPressable
                       style={styles.approveButton}
@@ -335,11 +329,19 @@ export default function AdminReportsScreen() {
                   </View>
                 )}
               </View>
+              </Animated.View>
             ))
           )}
         </ScrollView>
       )}
 
+      <ConfirmDialog
+        visible={!!alertDialog}
+        title={alertDialog?.title ?? ""}
+        message={alertDialog?.message}
+        confirmLabel={t("common.ok")}
+        onConfirm={() => setAlertDialog(null)}
+      />
       <Modal
         visible={!!selectedPhotoUri}
         transparent
@@ -485,19 +487,12 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    gap: 6,
   },
   statusText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
+    color: theme.text,
   },
   pointsBadge: {
     flexDirection: "row",
