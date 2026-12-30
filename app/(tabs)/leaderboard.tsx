@@ -124,9 +124,13 @@ export default function LeaderboardScreen() {
         {PERIODS.map((p) => (
           <AnimatedPressable
             key={p.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: period === p.key }}
+            aria-pressed={Platform.OS === "web" ? period === p.key : undefined}
             pressedScale={0.92}
             style={[
               styles.periodChip,
+              p.key === "all" && styles.periodChipAll,
               isDesktop && styles.periodChipDesktop,
               period === p.key && styles.periodChipActive,
             ]}
@@ -218,8 +222,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     gap: 8,
   },
   periodChipDesktop: {
-    flexGrow: 0,
-    width: 150,
+    maxWidth: 150,
   },
   wideBlock: {
     width: "100%",
@@ -234,6 +237,8 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   },
   periodChip: {
     flex: 1,
+    minHeight: 44,
+    justifyContent: "center",
     paddingVertical: 8,
     borderRadius: 10,
     backgroundColor: theme.surface,
@@ -241,11 +246,15 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     borderColor: theme.border,
     alignItems: "center",
   },
+  periodChipAll: {
+    minWidth: 100,
+  },
   periodChipActive: {
-    backgroundColor: theme.tint,
-    borderColor: theme.tint,
+    backgroundColor: theme.primaryButton,
+    borderColor: theme.primaryButton,
   },
   periodText: {
+    textAlign: "center",
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: theme.textSecondary,
