@@ -21,7 +21,14 @@ const main = async () => {
   assert.equal(all.length, 7, "seed has 7 events");
   assert.ok(all[0] && new Date(all[0].endAt).getTime() >= Date.now(), "upcoming events first");
   const past = await demoApi.getEvents({ filter: "past" });
-  assert.equal(past.length, 2, "two past events");
+  const ended = all.filter((event) => Date.parse(event.endAt) < Date.now());
+  assert.deepEqual(past.map((e) => e.id), ended.map((e) => e.id), "only ended events");
+  assert.ok(past.some((e) => e.id === "event-6"), "includes past cleanup");
+  assert.ok(past.every((e, i) => i === 0 || e.startAt <= past[i - 1].startAt), "newest first");
+  for (const search of ["  SPYGLASS  ", "Спайгласс"]) {
+    const matches = await demoApi.getEvents({ search });
+    assert.deepEqual(matches.map((e) => e.id), ["event-3"], "address search");
+  }
   const today = await demoApi.getEvents({ filter: "today" });
   assert.ok(today.some((e) => e.id === "event-1"), "today filter finds today's event");
   console.log("ok - event filters");

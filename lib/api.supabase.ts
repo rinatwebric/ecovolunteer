@@ -123,9 +123,8 @@ export const supabaseApi = {
     let rows = data ?? [];
     if (params?.search) {
       const term = params.search.trim().toLowerCase();
-      rows = rows.filter(
-        (e: any) =>
-          e.title.toLowerCase().includes(term) || e.description.toLowerCase().includes(term)
+      rows = rows.filter((e: any) =>
+        [e.title, e.description, e.address].some((field) => field?.toLowerCase().includes(term))
       );
     }
 

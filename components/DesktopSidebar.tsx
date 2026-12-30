@@ -82,7 +82,7 @@ export function DesktopSidebar() {
               <Ionicons
                 name={(active ? item.iconActive : item.icon) as never}
                 size={20}
-                color={active ? theme.tint : theme.textSecondary}
+                color={active ? theme.tabIconSelected : theme.textSecondary}
               />
               <Text style={[styles.navText, active && styles.navTextActive]}>
                 {t(item.labelKey)}
@@ -146,14 +146,14 @@ const createStyles = (theme: Palette) =>
       width: 38,
       height: 38,
       borderRadius: 11,
-      backgroundColor: theme.tint,
+      backgroundColor: theme.primaryButton,
       alignItems: "center",
       justifyContent: "center",
     },
     brandText: {
       fontSize: 18,
       fontFamily: "Inter_700Bold",
-      color: theme.tint,
+      color: theme.tabIconSelected,
     },
     nav: {
       gap: 4,
@@ -175,7 +175,7 @@ const createStyles = (theme: Palette) =>
       color: theme.textSecondary,
     },
     navTextActive: {
-      color: theme.tint,
+      color: theme.tabIconSelected,
       fontFamily: "Inter_600SemiBold",
     },
     footer: {
@@ -190,7 +190,7 @@ const createStyles = (theme: Palette) =>
       gap: 8,
       height: 44,
       borderRadius: 12,
-      backgroundColor: theme.tint,
+      backgroundColor: theme.primaryButton,
     },
     signInText: {
       fontSize: 15,

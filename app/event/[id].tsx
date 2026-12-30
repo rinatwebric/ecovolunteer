@@ -16,32 +16,12 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
 import { useLayoutMode } from "@/lib/layout";
-import type { TranslationKey } from "@/lib/i18n";
+import { EventArtwork, EventCategory } from "@/components/EventArtwork";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { Enter } from "@/components/Enter";
 import Animated, { ZoomIn, useReducedMotion } from "react-native-reanimated";
-
-const CATEGORY_ICONS: Record<string, string> = {
-  cleanup: "trash-outline",
-  planting: "leaf-outline",
-  recycling: "refresh-outline",
-  education: "book-outline",
-  wildlife: "paw-outline",
-  water: "water-outline",
-  default: "earth-outline",
-};
-
-const CATEGORY_LABELS: Record<string, TranslationKey> = {
-  cleanup: "category.cleanup",
-  planting: "category.planting",
-  recycling: "category.recycling",
-  education: "category.education",
-  wildlife: "category.wildlife",
-  water: "category.water",
-  default: "category.default",
-};
 
 export default function EventDetailScreen() {
   const { theme, t, locale } = usePreferences();
@@ -191,18 +171,28 @@ export default function EventDetailScreen() {
     );
   }
 
-  const iconName =
-    CATEGORY_ICONS[event.category] || CATEGORY_ICONS.default;
-  const categoryLabelKey =
-    CATEGORY_LABELS[event.category] || CATEGORY_LABELS.default;
   const startDate = new Date(event.startAt);
   const endDate = new Date(event.endAt);
   const isPast = endDate.getTime() < Date.now();
+  const formatDay = (date: Date) => date.toLocaleDateString(locale, {
+    day: "numeric", month: "long", year: "numeric",
+  });
+  const formatTime = (date: Date) => date.toLocaleTimeString(locale, {
+    hour: "numeric", minute: "2-digit",
+  });
+  const dates = startDate.toDateString() === endDate.toDateString()
+    ? formatDay(startDate)
+    : [formatDay(startDate), formatDay(endDate)].join(" – ");
 
   return (
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topInset }]}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <Pressable
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.back")}
+          onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.text} />
         </Pressable>
         <Text style={styles.topBarTitle} numberOfLines={1}>{t("event.detailsTitle")}</Text>
@@ -213,14 +203,10 @@ export default function EventDetailScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 80 }]}
       >
         <Enter>
-        <View style={styles.heroSection}>
-          <View style={styles.heroIcon}>
-            <Ionicons name={iconName as any} size={40} color={theme.tint} />
+          <View style={styles.heroSection}>
+            <EventArtwork event={event} detail />
+            <EventCategory category={event.category} />
           </View>
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>{t(categoryLabelKey)}</Text>
-          </View>
-        </View>
         </Enter>
 
         <Text style={styles.title}>{event.title}</Text>
@@ -235,64 +221,33 @@ export default function EventDetailScreen() {
 
         <View style={styles.infoGrid}>
           <View style={styles.infoItem}>
-            <View style={styles.infoIcon}>
-              <Ionicons name="calendar-outline" size={18} color={theme.tint} />
-            </View>
-            <View>
+            <Ionicons name="calendar-outline" size={18} color={theme.tabIconSelected} />
+            <View style={styles.infoText}>
               <Text style={styles.infoLabel}>{t("event.date")}</Text>
-              <Text style={styles.infoValue}>
-                {startDate.toLocaleDateString(locale, {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </Text>
+              <Text style={styles.infoValue}>{dates}</Text>
             </View>
           </View>
-
           <View style={styles.infoItem}>
-            <View style={styles.infoIcon}>
-              <Ionicons name="time-outline" size={18} color={theme.tint} />
-            </View>
-            <View>
+            <Ionicons name="time-outline" size={18} color={theme.tabIconSelected} />
+            <View style={styles.infoText}>
               <Text style={styles.infoLabel}>{t("event.time")}</Text>
-              <Text style={styles.infoValue}>
-                {startDate.toLocaleTimeString(locale, {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}{" "}
-                -{" "}
-                {endDate.toLocaleTimeString(locale, {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </Text>
+              <Text style={styles.infoValue}>{formatTime(startDate)} – {formatTime(endDate)}</Text>
             </View>
           </View>
-
-          {event.address && (
+          {!!event.address && (
             <View style={styles.infoItem}>
-              <View style={styles.infoIcon}>
-              <Ionicons name="location-outline" size={18} color={theme.tint} />
+              <Ionicons name="location-outline" size={18} color={theme.tabIconSelected} />
+              <View style={styles.infoText}>
+                <Text style={styles.infoLabel}>{t("event.place")}</Text>
+                <Text style={styles.infoValue}>{event.address}</Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.infoLabel}>{t("event.place")}</Text>
-              <Text style={styles.infoValue}>{event.address}</Text>
-            </View>
-          </View>
           )}
-
           <View style={styles.infoItem}>
-            <View style={styles.infoIcon}>
-              <Ionicons name="people-outline" size={18} color={theme.tint} />
-            </View>
-            <View>
+            <Ionicons name="people-outline" size={18} color={theme.tabIconSelected} />
+            <View style={styles.infoText}>
               <Text style={styles.infoLabel}>{t("event.participants")}</Text>
-              <Text style={styles.infoValue}>
-                {participants && participants.length === 1
-                  ? t("event.oneParticipant")
-                  : t("event.participantsCount", { count: participants ? participants.length : 0 })}
-              </Text>
+              <Text style={styles.infoValue}>{participants?.length ?? "—"}</Text>
             </View>
           </View>
         </View>
@@ -578,27 +533,8 @@ const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
   },
   heroSection: {
     alignItems: "center",
-    paddingVertical: 24,
-  },
-  heroIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    backgroundColor: theme.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  categoryBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: theme.tintLight,
-  },
-  categoryText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: theme.scheme === "dark" ? theme.tabIconSelected : theme.tint,
+    paddingTop: 12,
+    paddingBottom: 10,
   },
   title: {
     fontSize: 22,
@@ -616,27 +552,23 @@ const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
     marginBottom: 20,
   },
   infoGrid: {
-    gap: 10,
+    flexDirection: isDesktop ? "row" : "column",
+    flexWrap: isDesktop ? "wrap" : "nowrap",
+    padding: 16,
+    gap: 16,
+    backgroundColor: theme.surface,
+    borderRadius: 14,
+    borderColor: theme.border,
+    borderWidth: 1,
     marginBottom: 20,
   },
   infoItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: theme.surface,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: theme.border,
-    gap: 10,
+    gap: 12,
+    ...(isDesktop ? { flexBasis: "47%" as const, flexGrow: 1 } : {}),
   },
-  infoIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: theme.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  infoText: { flex: 1, gap: 2 },
   infoLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
@@ -809,7 +741,7 @@ const createStyles = (theme: Palette, isDesktop: boolean) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: theme.tint,
+    backgroundColor: theme.primaryButton,
     borderRadius: 12,
     paddingVertical: 14,
   },

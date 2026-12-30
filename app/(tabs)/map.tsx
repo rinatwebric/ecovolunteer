@@ -18,18 +18,11 @@ import type { Palette } from "@/constants/colors";
 import { usePreferences } from "@/lib/preferences";
 import { api } from "@/lib/api";
 
-let MapView: any = null;
-try {
-  const maps = require("react-native-maps");
-  MapView = maps.default;
-} catch {}
-
 export default function MapScreen() {
   const { theme, t } = usePreferences();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
-  const [, setSelectedEventId] = useState<string | number | null>(null);
   const [userLocation, setUserLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -38,8 +31,6 @@ export default function MapScreen() {
     "idle" | "granted" | "denied" | "disabled" | "error"
   >("idle");
   const [isLocating, setIsLocating] = useState(false);
-  const [hasCenteredOnUser, setHasCenteredOnUser] = useState(false);
-  const mapRef = useRef<any>(null);
   const locationWatch = useRef<Location.LocationSubscription | null>(null);
   const webViewRef = useRef<any>(null);
 
@@ -49,19 +40,6 @@ export default function MapScreen() {
   });
 
   const topInset = Platform.OS === "web" ? 0 : insets.top;
-
-  const animateToCoords = (coords: { latitude: number; longitude: number }) => {
-    if (!mapRef.current) return;
-    mapRef.current.animateToRegion(
-      {
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        latitudeDelta: 0.05,
-        longitudeDelta: 0.05,
-      },
-      500
-    );
-  };
 
   const startLocationWatch = async () => {
     locationWatch.current?.remove();
@@ -109,14 +87,9 @@ export default function MapScreen() {
       };
       setUserLocation(coords);
       setLocationStatus("granted");
-      setHasCenteredOnUser(true);
-      if (MapView && mapRef.current) {
-        animateToCoords(coords);
-      } else if (webViewRef.current) {
-        webViewRef.current.postMessage(
-          JSON.stringify({ type: "setUserLocation", payload: coords })
-        );
-      }
+      webViewRef.current?.postMessage(
+        JSON.stringify({ type: "setUserLocation", payload: coords, recenter: true })
+      );
       if (!locationWatch.current) {
         await startLocationWatch();
       }
@@ -174,19 +147,6 @@ export default function MapScreen() {
       locationWatch.current = null;
     };
   }, []);
-
-  const centerOnUser = () => {
-    if (!userLocation || !mapRef.current) return;
-    animateToCoords(userLocation);
-  };
-
-  useEffect(() => {
-    if (!userLocation || !mapRef.current) return;
-    if (!hasCenteredOnUser) {
-      centerOnUser();
-      setHasCenteredOnUser(true);
-    }
-  }, [hasCenteredOnUser, userLocation]);
 
   useEffect(() => {
     if (!webViewRef.current) return;
@@ -304,25 +264,32 @@ export default function MapScreen() {
               });
               if (events.length > 0) {
                 const bounds = L.latLngBounds(events.map((e) => [e.lat, e.lng]));
-                map.fitBounds(bounds, { padding: [32, 32] });
+                map.fitBounds(bounds, {
+                  padding: [32, 32],
+                  animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+                });
               }
             };
 
             let userMarker = null;
-            const setUserLocation = (coords) => {
+            const setUserLocation = (coords, recenter) => {
               if (!coords) return;
-              if (!userMarker) {
+              const firstFix = !userMarker;
+              if (firstFix) {
                 userMarker = L.circleMarker([coords.latitude, coords.longitude], {
                   radius: 7,
                   color: '#2563eb',
                   fillColor: '#2563eb',
                   fillOpacity: 1,
                 }).addTo(map);
-                // Center only on the first fix; recentering on every GPS
-                // update fights the user while they pan around the map.
-                map.setView([coords.latitude, coords.longitude], 13, { animate: true });
               } else {
                 userMarker.setLatLng([coords.latitude, coords.longitude]);
+              }
+              // Background fixes move the marker without interrupting manual panning.
+              if (firstFix || recenter) {
+                map.setView([coords.latitude, coords.longitude], 13, {
+                  animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+                });
               }
             };
 
@@ -331,7 +298,7 @@ export default function MapScreen() {
                 const raw = typeof event.data === 'string' ? event.data : event?.data;
                 const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
                 if (data?.type === 'setEvents') setEvents(data.payload || []);
-                if (data?.type === 'setUserLocation') setUserLocation(data.payload);
+                if (data?.type === 'setUserLocation') setUserLocation(data.payload, data.recenter);
               } catch {}
             };
 
@@ -362,7 +329,6 @@ export default function MapScreen() {
               if (data.type === "select") {
                 const eventMatch = (events || []).find((item: any) => item.id === data.id);
                 setSelectedEvent(eventMatch ?? null);
-                setSelectedEventId(data.id);
               }
               if (data.type === "ready") {
                 const payload = (events || [])
@@ -433,7 +399,6 @@ export default function MapScreen() {
             onPress={() => {
               router.push(`/event/${selectedEvent.id}`);
               setSelectedEvent(null);
-              setSelectedEventId(null);
             }}
           >
             <Text style={styles.selectedCardButtonText}>{t("common.details")}</Text>

@@ -2,27 +2,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import type { Database } from "./supabase.types";
+import { isSupabaseMode, supabaseUrl, supabaseAnonKey } from "./data-mode";
 
-export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
-export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
-
-const hasConfig = supabaseUrl.length > 0 && supabaseAnonKey.length > 0;
-
-if (!hasConfig) {
-  console.warn(
-    "Supabase env vars are missing; the app runs in demo mode. " +
-      "Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to use the real backend."
-  );
-}
-
-/**
- * Null in demo mode (no config): the client must not be constructed with
- * empty credentials. The `as unknown as` cast keeps the existing call sites
- * in api.supabase.ts unchanged; that module is only selected when
- * isSupabaseMode is true (see lib/data-mode.ts), which requires config.
- */
+// Only the Supabase API and auth branches use this client. Do not start
+// session restoration or token refresh in demo, even with saved keys.
 export const supabase = (
-  hasConfig
+  isSupabaseMode
     ? createClient<Database>(supabaseUrl, supabaseAnonKey, {
         auth: {
           persistSession: true,

@@ -11,6 +11,7 @@ import {
   ScrollView,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
+import { useIsFocused } from "@react-navigation/native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +23,8 @@ import { api } from "@/lib/api";
 import { Enter } from "@/components/Enter";
 import { Skeleton } from "@/components/Skeleton";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { EventArtwork, EventCategory } from "@/components/EventArtwork";
+import { isDemoMode } from "@/lib/data-mode";
 
 const FILTERS: { key: string; labelKey: TranslationKey }[] = [
   { key: "all", labelKey: "filter.all" },
@@ -30,97 +33,89 @@ const FILTERS: { key: string; labelKey: TranslationKey }[] = [
   { key: "past", labelKey: "filter.past" },
 ];
 
-const CATEGORY_ICONS: Record<string, string> = {
-  cleanup: "trash-outline",
-  planting: "leaf-outline",
-  recycling: "refresh-outline",
-  education: "book-outline",
-  wildlife: "paw-outline",
-  water: "water-outline",
-  default: "earth-outline",
-};
+type EventItem = Awaited<ReturnType<typeof api.getEvents>>[number];
 
-const CATEGORY_LABELS: Record<string, TranslationKey> = {
-  cleanup: "category.cleanup",
-  planting: "category.planting",
-  recycling: "category.recycling",
-  education: "category.education",
-  wildlife: "category.wildlife",
-  water: "category.water",
-  default: "category.default",
-};
-
-function EventCard({ event }: { event: any }) {
+function EventCard({ event, now }: { event: EventItem; now: number }) {
   const { theme, t, locale } = usePreferences();
-  const { isTablet, isDesktop } = useLayoutMode();
+  const { isTablet } = useLayoutMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const date = new Date(event.startAt);
-  const isPast = new Date(event.endAt).getTime() < Date.now();
-  const formattedDate = date.toLocaleDateString(locale, {
-    day: "numeric",
-    month: "short",
-  });
-  const formattedTime = date.toLocaleTimeString(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const iconName = CATEGORY_ICONS[event.category] || CATEGORY_ICONS.default;
-  const categoryLabelKey = CATEGORY_LABELS[event.category] || CATEGORY_LABELS.default;
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const start = new Date(event.startAt);
+  const end = new Date(event.endAt);
+  const isPast = end.getTime() < now;
+  const live = !isPast && start.getTime() <= now;
+  const day = (date: Date) => date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  const time = (date: Date) => date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  const endDay = start.toDateString() === end.toDateString() ? "" : day(end) + ", ";
 
   return (
     <AnimatedPressable
-      style={[styles.card, (isTablet || isDesktop) && styles.cardGrid, isPast && styles.cardPast]}
-      pressedScale={0.98}
+      accessibilityRole="button"
+      style={[
+        styles.card,
+        isTablet && styles.cardGrid,
+        (hovered || focused) && { borderColor: theme.tabIconSelected },
+      ]}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      pressedScale={0.985}
       onPress={() => router.push(`/event/${event.id}`)}
     >
-      <View style={styles.cardIconContainer}>
-        <Ionicons name={iconName as any} size={24} color={theme.tint} />
-      </View>
-      <View style={styles.cardContent}>
-        <Text style={styles.cardTitle} numberOfLines={1} ellipsizeMode="tail">
+      <EventArtwork event={event} />
+      <View style={[styles.cardContent, isTablet && styles.cardContentGrid]}>
+        <View style={styles.cardHeader}>
+          <EventCategory category={event.category} />
+          {isPast || live ? (
+            <View style={styles.meta}>
+              <Ionicons name="time-outline" size={15} color={theme.textSecondary} />
+              <Text style={styles.metaText}>{t(isPast ? "event.pastBadge" : "events.live")}</Text>
+            </View>
+          ) : (
+            <Ionicons name="arrow-forward" size={18} color={hovered ? theme.tabIconSelected : theme.textSecondary} />
+          )}
+        </View>
+        <Text style={[styles.cardTitle, isTablet && styles.cardTitleGrid]} numberOfLines={2}>
           {event.title}
         </Text>
-        <View style={styles.cardMeta}>
-          <Ionicons name="calendar-outline" size={14} color={theme.textSecondary} />
-          <Text style={styles.cardMetaText}>
-            {formattedDate}, {formattedTime}
-          </Text>
+        <View style={styles.meta}>
+          <Ionicons name="calendar-outline" size={16} color={theme.textSecondary} />
+          <Text style={styles.metaText}>{day(start)}, {time(start)} – {endDay}{time(end)}</Text>
         </View>
-        {event.address && (
-          <View style={styles.cardMeta}>
-            <Ionicons name="location-outline" size={14} color={theme.textSecondary} />
-            <Text style={styles.cardMetaText} numberOfLines={1} ellipsizeMode="tail">
-              {event.address}
-            </Text>
+        {!!event.address && (
+          <View style={styles.meta}>
+            <Ionicons name="location-outline" size={16} color={theme.textSecondary} />
+            <Text style={styles.metaText} numberOfLines={2}>{event.address}</Text>
           </View>
         )}
-        <View style={styles.cardBadge}>
-          <Text style={styles.cardBadgeText}>{t(categoryLabelKey)}</Text>
-        </View>
-        {isPast && (
-          <View style={styles.cardPastBadge}>
-            <Text style={styles.cardPastText}>{t("event.pastBadge")}</Text>
-          </View>
-        )}
-      </View>
-      <View style={styles.cardChevron}>
-        <Ionicons name="chevron-forward" size={20} color={theme.tabIconDefault} />
       </View>
     </AnimatedPressable>
   );
 }
 
 export default function EventsScreen() {
-  const { theme, t } = usePreferences();
+  const { theme, t, language } = usePreferences();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { isTablet, isDesktop, isWide, isUltrawide } = useLayoutMode();
   const numColumns = isUltrawide ? 4 : isWide ? 3 : isTablet || isDesktop ? 2 : 1;
+  // Equal widths even on short rows. 4 × 23.5% + 3 × 2% = 100%.
+  const columnWidth = (["100%", "49%", "32%", "23.5%"] as const)[numColumns - 1];
+  const isFocused = useIsFocused();
+  const [now, setNow] = useState(() => Date.now());
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
 
+  const clearSearch = () => {
+    setSearch("");
+    setDebouncedSearch("");
+  };
+
   useEffect(() => {
+    if (!search.trim()) return;
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
@@ -133,7 +128,7 @@ export default function EventsScreen() {
     refetch,
     isRefetching,
   } = useQuery({
-    queryKey: ["events", debouncedSearch, activeFilter],
+    queryKey: ["events", debouncedSearch, activeFilter, language],
     queryFn: () =>
       api.getEvents({
         search: debouncedSearch || undefined,
@@ -141,32 +136,70 @@ export default function EventsScreen() {
       }),
   });
 
+  // Refresh when the next event starts or ends, or a date filter rolls over.
+  useEffect(() => {
+    if (!events || !isFocused) return;
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    // The past-only result cannot tell us which upcoming event ends next.
+    let next = midnight.getTime();
+    if (activeFilter === "past") next = Math.min(next, Date.now() + 60_000);
+    for (const event of events) {
+      const start = Date.parse(event.startAt);
+      const end = Date.parse(event.endAt) + 1;
+      if (start > now) next = Math.min(next, start);
+      if (end > now) next = Math.min(next, end);
+    }
+    const timer = setTimeout(() => {
+      setNow(Date.now());
+      void refetch();
+    }, Math.max(0, next - Date.now()));
+    return () => clearTimeout(timer);
+  }, [activeFilter, events, isFocused, now, refetch]);
+
   const topInset = Platform.OS === "web" ? 0 : insets.top;
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>{t("events.title")}</Text>
-        <Text style={styles.headerSubtitle}>{t("events.subtitle")}</Text>
-      </View>
-
-      <View style={styles.searchContainer}>
-        <Ionicons name="search" size={18} color={theme.textSecondary} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder={t("events.searchPlaceholder")}
-          placeholderTextColor={theme.textSecondary}
-          value={search}
-          onChangeText={setSearch}
-        />
-        {search.length > 0 && (
-          <Pressable onPress={() => setSearch("")}>
-            <Ionicons name="close-circle" size={18} color={theme.textSecondary} />
-          </Pressable>
-        )}
+      <View style={[styles.toolbar, isDesktop && styles.toolbarDesktop]}>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.headerTitle}>{t("events.title")}</Text>
+          {isDemoMode && (
+            <View style={styles.meta}>
+              <Ionicons name="location-outline" size={16} color={theme.textSecondary} />
+              <Text style={styles.metaText}>{t("events.austin")}</Text>
+            </View>
+          )}
+        </View>
+        <View style={[styles.searchContainer, isDesktop && styles.searchDesktop]}>
+          <Ionicons name="search" size={18} color={theme.textSecondary} />
+          <TextInput
+            style={styles.searchInput}
+            accessibilityLabel={t("events.searchPlaceholder")}
+            placeholder={t("events.searchPlaceholder")}
+            placeholderTextColor={theme.textSecondary}
+            value={search}
+            onChangeText={(value) => {
+              setSearch(value);
+              if (!value.trim()) setDebouncedSearch("");
+            }}
+            returnKeyType="search"
+          />
+          {search.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("events.clear")}
+              hitSlop={10}
+              onPress={clearSearch}
+            >
+              <Ionicons name="close-circle" size={20} color={theme.textSecondary} />
+            </Pressable>
+          )}
+        </View>
       </View>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filtersScroll}
@@ -175,9 +208,13 @@ export default function EventsScreen() {
         {FILTERS.map((f) => (
           <AnimatedPressable
             key={f.key}
-            pressedScale={0.92}
+            accessibilityRole="button"
+            accessibilityState={{ selected: activeFilter === f.key }}
+            hitSlop={{ top: 4, bottom: 4 }}
+            pressedScale={0.96}
             style={[
               styles.filterChip,
+              !isTablet && language === "ru" && styles.compactFilter,
               activeFilter === f.key && styles.filterChipActive,
             ]}
             onPress={() => setActiveFilter(f.key)}
@@ -196,11 +233,11 @@ export default function EventsScreen() {
 
       {isLoading ? (
         <View style={[styles.listContent, numColumns > 1 && styles.loadingGrid]}>
-          {[0, 1, 2, 3, 4, 5].slice(0, numColumns > 1 ? 6 : 4).map((i) => (
+          {Array.from({ length: numColumns * 2 }, (_, i) => (
             <Skeleton
               key={i}
-              height={94}
-              width={numColumns === 4 ? "23%" : numColumns === 3 ? "32%" : numColumns === 2 ? "49%" : "100%"}
+              height={isTablet ? 314 : 265}
+              width={columnWidth}
               style={{ marginTop: 10 }}
             />
           ))}
@@ -225,14 +262,14 @@ export default function EventsScreen() {
           keyExtractor={(item) => item.id}
           renderItem={({ item, index }) => (
             <Enter
-              delay={Math.min(index, 6) * 55}
-              style={numColumns === 4 ? styles.gridItem4 : numColumns === 3 ? styles.gridItem3 : numColumns === 2 ? styles.gridItem2 : undefined}
+              delay={Math.min(index, 5) * 35}
+              style={{ width: columnWidth }}
             >
-              <EventCard event={item} />
+              <EventCard event={item} now={now} />
             </Enter>
           )}
           contentContainerStyle={[styles.listContent, isDesktop && styles.listContentDesktop]}
-          scrollEnabled={!!(events && events.length > 0)}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -244,7 +281,18 @@ export default function EventsScreen() {
             <View style={styles.emptyState}>
               <Ionicons name="leaf-outline" size={48} color={theme.tabIconDefault} />
               <Text style={styles.emptyTitle}>{t("events.emptyTitle")}</Text>
-              <Text style={styles.emptySubtitle}>{t("events.emptySubtitle")}</Text>
+              {!!(search || debouncedSearch || activeFilter !== "all") && (
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  style={styles.retryButton}
+                  onPress={() => {
+                    clearSearch();
+                    setActiveFilter("all");
+                  }}
+                >
+                  <Text style={styles.retryText}>{t("events.reset")}</Text>
+                </AnimatedPressable>
+              )}
             </View>
           }
         />
@@ -258,37 +306,47 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     flex: 1,
     backgroundColor: theme.background,
   },
-  header: {
+  toolbar: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 4,
+    paddingTop: 14,
+    gap: 14,
+  },
+  toolbarDesktop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 22,
+    paddingBottom: 8,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 14,
   },
   headerTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
+    letterSpacing: -0.6,
     color: theme.text,
   },
-  headerSubtitle: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: theme.textSecondary,
-    marginTop: 2,
-  },
+  searchDesktop: { width: "42%", maxWidth: 480 },
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: theme.surface,
-    marginHorizontal: 20,
-    marginTop: 12,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: theme.border,
   },
   searchInput: {
     flex: 1,
-    marginLeft: 8,
+    minWidth: 0,
+    marginHorizontal: 8,
+    paddingVertical: 8,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
     color: theme.text,
@@ -310,16 +368,16 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     alignSelf: "flex-start",
     height: 36,
     justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: 12,
+    borderRadius: 10,
     backgroundColor: theme.surface,
     borderWidth: 1,
     borderColor: theme.border,
   },
+  compactFilter: { paddingHorizontal: 8 },
   filterChipActive: {
-    backgroundColor: theme.tint,
-    borderColor: theme.tint,
+    backgroundColor: theme.primaryButton,
+    borderColor: theme.primaryButton,
   },
   filterChipText: {
     fontSize: 13,
@@ -336,114 +394,51 @@ const createStyles = (theme: Palette) => StyleSheet.create({
   listContentDesktop: {
     paddingBottom: 40,
   },
-  listRow: {
-    gap: 12,
-  },
-  gridItem2: {
-    flexGrow: 1,
-    flexBasis: "48.5%",
-    minWidth: 0,
-  },
-  gridItem3: {
-    flexGrow: 1,
-    flexBasis: "32%",
-    minWidth: 0,
-  },
-  gridItem4: {
-    flexGrow: 1,
-    flexBasis: "23.5%",
-    minWidth: 0,
-  },
-  loadingGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  cardGrid: {
-    flex: 1,
-  },
+  listRow: { columnGap: "2%" },
+  loadingGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: "2%" },
+  cardGrid: { flex: 1 },
   card: {
-    flexDirection: "row",
-    alignItems: "center",
+    overflow: "hidden",
     backgroundColor: theme.surface,
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 10,
+    borderRadius: 16,
+    marginTop: 12,
     borderWidth: 1,
     borderColor: theme.border,
   },
-  cardIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: theme.tintLight,
+  cardContent: { padding: 16, gap: 6 },
+  cardContentGrid: { padding: 18 },
+  cardHeader: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  cardContent: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cardChevron: {
-    flexShrink: 0,
-    marginLeft: 2,
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 6,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 18,
+    lineHeight: 23,
+    letterSpacing: -0.3,
     fontFamily: "Inter_600SemiBold",
     color: theme.text,
     marginBottom: 4,
   },
-  cardMeta: {
+  cardTitleGrid: { minHeight: 46 },
+  meta: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 2,
+    alignItems: "flex-start",
+    gap: 6,
   },
-  cardMetaText: {
-    fontSize: 12,
+  metaText: {
+    flexShrink: 1,
+    fontSize: 14,
+    lineHeight: 18,
     fontFamily: "Inter_400Regular",
     color: theme.textSecondary,
-  },
-  cardBadge: {
-    alignSelf: "flex-start",
-    marginTop: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: theme.tintLight,
-  },
-  cardBadgeText: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    color: theme.scheme === "dark" ? theme.tabIconSelected : theme.tint,
-  },
-  cardPast: {
-    opacity: 0.75,
-  },
-  cardPastBadge: {
-    alignSelf: "flex-start",
-    marginTop: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: theme.surfaceSecondary,
-  },
-  cardPastText: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    color: theme.textSecondary,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   emptyState: {
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 80,
+    paddingTop: 40,
     gap: 8,
   },
   emptyTitle: {
@@ -463,7 +458,7 @@ const createStyles = (theme: Palette) => StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: theme.tint,
+    backgroundColor: theme.primaryButton,
   },
   retryText: {
     color: "#fff",

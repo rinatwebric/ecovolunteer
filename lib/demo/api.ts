@@ -96,9 +96,9 @@ export const demoApi = {
     let rows = [...db.events];
 
     if (params?.search) {
-      const term = params.search.toLowerCase();
+      const term = params.search.trim().toLowerCase();
       rows = rows.filter((e) =>
-        [e.title, e.title_ru, e.description, e.description_ru]
+        [e.title, e.title_ru, e.description, e.description_ru, e.address, e.address_ru]
           .filter(Boolean)
           .some((text) => text!.toLowerCase().includes(term))
       );

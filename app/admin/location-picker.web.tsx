@@ -66,14 +66,8 @@ export default function LocationPickerWeb() {
   const [lat, setLat] = useState(initial.lat.toString());
   const [lng, setLng] = useState(initial.lng.toString());
 
-  const mapCenter: [number, number] = useMemo(() => {
-    const latNum = parseFloat(lat);
-    const lngNum = parseFloat(lng);
-    if (Number.isFinite(latNum) && Number.isFinite(lngNum)) {
-      return [latNum, lngNum];
-    }
-    return DEFAULT_CENTER;
-  }, [initial]);
+  // Leaflet uses center only when the map mounts. Edits move the marker.
+  const mapCenter: [number, number] = [initial.lat, initial.lng];
 
   const handleGoBack = () => {
     if (router.canGoBack()) {

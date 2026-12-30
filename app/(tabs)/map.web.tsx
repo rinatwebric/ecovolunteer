@@ -54,6 +54,8 @@ const customEventIcon = typeof window !== "undefined" ? L.divIcon({
   popupAnchor: [0, -34]
 }) : undefined;
 
+const shouldAnimate = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function FitBounds({ points, enabled }: { points: [number, number][]; enabled: boolean }) {
   const map = useMap();
 
@@ -61,12 +63,12 @@ function FitBounds({ points, enabled }: { points: [number, number][]; enabled: b
     if (!enabled || points.length === 0) return;
 
     if (points.length === 1) {
-      map.setView(points[0], 13, { animate: true });
+      map.setView(points[0], 13, { animate: shouldAnimate() });
       return;
     }
 
     const bounds = L.latLngBounds(points);
-    map.fitBounds(bounds, { padding: [32, 32] });
+    map.fitBounds(bounds, { padding: [32, 32], animate: shouldAnimate() });
   }, [map, points, enabled]);
 
   return null;
@@ -77,7 +79,7 @@ function CenterOnLocation({ location }: { location: [number, number] | null }) {
 
   useEffect(() => {
     if (!location) return;
-    map.setView(location, 13, { animate: true });
+    map.setView(location, 13, { animate: shouldAnimate() });
   }, [location, map]);
 
   return null;
